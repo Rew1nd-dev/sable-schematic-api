@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi;
 
 import com.mojang.logging.LogUtils;
+import dev.rew1nd.sableschematicapi.blueprint.diagnostics.CameraExportDiagnostics;
 import dev.rew1nd.sableschematicapi.command.SableBlueprintCommands;
 import dev.rew1nd.sableschematicapi.compat.aeronautics.AeronauticsBlueprintCompat;
 import dev.rew1nd.sableschematicapi.compat.copycats.CopycatsBlueprintCompat;
@@ -60,6 +61,8 @@ public final class SableSchematicApi {
         NeoForge.EVENT_BUS.addListener(PendingSubLevelDirectoryRemovalService::onServerStopped);
         NeoForge.EVENT_BUS.addListener(RuntimeSubLevelStaticService::onServerStopped);
         NeoForge.EVENT_BUS.addListener(CameraCaptureService::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(CameraExportDiagnostics::started);
+        NeoForge.EVENT_BUS.addListener(CameraExportDiagnostics::stopping);
         NeoForge.EVENT_BUS.addListener(ManuscriptServerSessions::tick);
         NeoForge.EVENT_BUS.addListener(ManuscriptServerSessions::onServerStopped);
         NeoForge.EVENT_BUS.addListener(ManuscriptServerSessions::onPlayerLoggedOut);

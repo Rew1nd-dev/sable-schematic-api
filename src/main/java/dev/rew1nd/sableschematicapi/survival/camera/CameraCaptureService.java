@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi.survival.camera;
 
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
+import dev.rew1nd.sableschematicapi.blueprint.diagnostics.CameraExportDiagnostics;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintExporter;
 import dev.rew1nd.sableschematicapi.blueprint.tool.BlueprintToolService;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -56,6 +57,17 @@ public final class CameraCaptureService {
             return Result.failure("too_many_bodies");
         }
 
+        try (var diagnostic = CameraExportDiagnostics.open(player.serverLevel(), selected)) {
+            try {
+                return captureSelected(player, selected);
+            } catch (RuntimeException | Error failure) {
+                diagnostic.failed(failure);
+                throw failure;
+            }
+        }
+    }
+
+    private static Result captureSelected(ServerPlayer player, Set<UUID> selected) {
         final SableBlueprint blueprint = SableBlueprintExporter.exportSelected(player.serverLevel(), player.position(), selected);
         if (blueprint.isEmpty()) {
             return Result.failure("empty_capture");
@@ -63,8 +75,10 @@ public final class CameraCaptureService {
 
         final byte[] data;
         try {
+            CameraExportDiagnostics.stage("ENCODE_BLUEPRINT");
             data = BlueprintToolService.writeToBytes(blueprint);
         } catch (final IOException e) {
+            CameraExportDiagnostics.failed(e);
             return Result.failure("encode_failed");
         }
         if (data.length > CameraConfig.MAX_BLUEPRINT_BYTES.get()) {

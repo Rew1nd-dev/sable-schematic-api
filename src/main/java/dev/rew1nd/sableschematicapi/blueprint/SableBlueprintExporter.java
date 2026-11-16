@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi.blueprint;
 
 import dev.ryanhcode.sable.Sable;
+import dev.rew1nd.sableschematicapi.blueprint.diagnostics.CameraExportDiagnostics;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockSaveContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintEntitySaveContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintSaveSession;
@@ -110,6 +111,7 @@ public final class SableBlueprintExporter {
         final Set<UUID> seen = new ObjectOpenHashSet<>();
         int id = 0;
 
+        CameraExportDiagnostics.stage("SELECT_SUBLEVELS");
         session.setPhase(BlueprintSavePhase.SELECT_SUBLEVELS);
         for (final SubLevel subLevel : candidates) {
             if (!(subLevel instanceof final ServerSubLevel serverSubLevel)) {
@@ -122,6 +124,7 @@ public final class SableBlueprintExporter {
             if (plotBounds == BoundingBox3i.EMPTY || plotBounds.volume() <= 0) {
                 continue;
             }
+            CameraExportDiagnostics.stage("BUILD_FRAMES");
             session.setPhase(BlueprintSavePhase.BUILD_FRAMES);
             final BoundingBox3i storageBounds = new BoundingBox3i(plotBounds);
             final BlockPos blocksOrigin = new BlockPos(storageBounds.minX(), storageBounds.minY(), storageBounds.minZ());
@@ -135,9 +138,11 @@ public final class SableBlueprintExporter {
             ));
         }
 
+        CameraExportDiagnostics.stage("BEFORE_BLOCKS");
         session.setPhase(BlueprintSavePhase.BEFORE_BLOCKS);
         SableBlueprintEventRegistry.saveBeforeBlocks(session);
 
+        CameraExportDiagnostics.stage("SAVE_BLOCKS");
         session.setPhase(BlueprintSavePhase.SAVE_BLOCKS);
         final List<SubLevelSaveFrame> frames = session.frames();
         final BlueprintCoordinateFrame coordinateFrame = coordinateFrame(frames, origin);
@@ -145,17 +150,21 @@ public final class SableBlueprintExporter {
             entries.add(saveSubLevel(session, frame, coordinateFrame.origin()));
         }
 
+        CameraExportDiagnostics.stage("AFTER_BLOCKS");
         session.setPhase(BlueprintSavePhase.AFTER_BLOCKS);
         SableBlueprintEventRegistry.saveAfterBlocks(session);
 
+        CameraExportDiagnostics.stage("SAVE_ENTITIES");
         session.setPhase(BlueprintSavePhase.SAVE_ENTITIES);
         for (int i = 0; i < entries.size(); i++) {
             entries.set(i, withEntities(entries.get(i), saveSubLevelEntities(session, frames.get(i))));
         }
 
+        CameraExportDiagnostics.stage("AFTER_SAVE");
         session.setPhase(BlueprintSavePhase.AFTER_SAVE);
         SableBlueprintEventRegistry.saveAfterEntities(session);
 
+        CameraExportDiagnostics.stage("FINALIZE");
         session.setPhase(BlueprintSavePhase.FINALIZE);
         return SableBlueprint.withCanonicalBounds(coordinateFrame.origin(), coordinateFrame.canonicalBounds(), entries, session.globalExtraData());
     }
@@ -163,6 +172,7 @@ public final class SableBlueprintExporter {
     private static SableBlueprint.SubLevelData saveSubLevel(final BlueprintSaveSession session,
                                                             final SubLevelSaveFrame frame,
                                                             final Vector3dc origin) {
+        CameraExportDiagnostics.frame(frame);
         final LevelAccelerator accelerator = new LevelAccelerator(session.level());
         final List<BlockState> blockPalette = new ObjectArrayList<>();
         final Object2IntOpenHashMap<BlockState> paletteIds = new Object2IntOpenHashMap<>();
@@ -186,7 +196,9 @@ public final class SableBlueprintExporter {
                 for (int z = storageBounds.minZ(); z <= storageBounds.maxZ(); z++) {
                     mutablePos.set(x, y, z);
 
+                    CameraExportDiagnostics.beforeBlock(session.level(), mutablePos);
                     final BlockState state = accelerator.getBlockState(mutablePos);
+                    CameraExportDiagnostics.completeRead();
                     if (state.isAir()) {
                         continue;
                     }
@@ -200,7 +212,10 @@ public final class SableBlueprintExporter {
 
                     final BlockPos storagePos = mutablePos.immutable();
                     final BlockPos localPos = frame.toLocal(storagePos);
+                    CameraExportDiagnostics.beforeBlockEntity(storagePos);
                     final BlockEntity blockEntity = session.level().getBlockEntity(storagePos);
+                    CameraExportDiagnostics.completeRead();
+                    CameraExportDiagnostics.saveCallbacks();
                     final BlueprintBlockSaveContext context = new BlueprintBlockSaveContext(
                             session,
                             frame,
