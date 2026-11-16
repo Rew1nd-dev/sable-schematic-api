@@ -70,6 +70,7 @@ public final class CameraExportDiagnostics {
         if (scope.chunk != key) {
             scope.endChunk();
             scope.chunk = key;
+            scope.trace.chunkEntered();
             scope.chunkStarted = System.nanoTime();
             scope.state = "not probed";
             scope.trace.begin("PROBE_CHUNK", scope.location(pos));
@@ -151,8 +152,13 @@ public final class CameraExportDiagnostics {
             trace.write(root, suffix, System.nanoTime());
         }
         private void run() {
+            boolean startupWritten = false;
             while (!stopped) {
                 try {
+                    if (!startupWritten) {
+                        ExportTrace.writeStartup(root);
+                        startupWritten = true;
+                    }
                     for (ExportTrace trace : active.values())
                         if (!stopped && trace.claimSample(System.nanoTime())) write(trace, "-sample-" + trace.samples() + ".txt");
                     ExportTrace trace;

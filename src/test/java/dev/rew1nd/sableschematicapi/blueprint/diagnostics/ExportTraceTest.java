@@ -30,7 +30,7 @@ class ExportTraceTest {
         trace.completeRead();
         assertEquals("PROCESS_BLOCK", trace.snapshot().stage());
         assertEquals(9 * S, trace.snapshot().lastReadNanos());
-        assertFalse(trace.claimSample(10 * S));
+        assertTrue(trace.claimSample(10 * S));
         trace.finish("completed");
         assertFalse(trace.claimSample(50 * S));
     }
@@ -83,6 +83,38 @@ class ExportTraceTest {
         trace.finish("completed");
         trace.write(root, "-finished.txt", 13 * S);
         assertTrue(Files.readString(root.resolve(trace.id + "-finished.txt")).contains("outcome=completed"));
+    }
+    @Test void shortReadsStillTriggerOnTotalSessionTime() {
+        for (int i = 0; i < 5; i++) {
+            trace.chunkEntered();
+            trace.begin("READ_BLOCK_STATE", location("a"));
+            time.addAndGet(2 * S);
+            trace.completeRead();
+        }
+        assertTrue(trace.claimSample(time.get()));
+        String report = trace.render(time.get());
+        assertTrue(report.contains("sessionMs=10000"));
+        assertTrue(report.contains("stageMs=0"));
+        assertTrue(report.contains("completedBlockReads=5"));
+        assertTrue(report.contains("chunkTransitions=5"));
+        trace.begin("READ_BLOCK_ENTITY", location("a"));
+        trace.completeRead();
+        assertEquals(1, trace.snapshot().blockEntityReads());
+        assertEquals(5, trace.snapshot().blockReads());
+    }
+    @Test void finishedElapsedTimeDoesNotGrowWhileWaitingForDisk() {
+        time.set(3 * S);
+        trace.finish("completed");
+        assertTrue(trace.render(99 * S).contains("sessionMs=3000"));
+    }
+    @Test void startupStatusExistsWithoutAnyCapture(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        ExportTrace.writeStartup(root);
+        String status = Files.readString(root.resolve("status.txt"));
+        assertTrue(status.contains("diagnosticsRevision=2"));
+        assertTrue(status.contains(root.toAbsolutePath().normalize().toString()));
+        assertTrue(status.contains("pid="));
+        ExportTrace.writeStartup(root);
+        assertTrue(Files.readString(root.resolve("status.txt")).contains("startedAt="));
     }
     @Test void readCallSitesRemainSingleAndProbeDoesNotUseWorldChunkLoading() throws Exception {
         String exporter = Files.readString(Path.of("src/main/java/dev/rew1nd/sableschematicapi/blueprint/SableBlueprintExporter.java"));
