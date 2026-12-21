@@ -181,4 +181,45 @@ public final class AviateGameTests {
                 && tag.getLong("AviateBearingPos") == b.getPlot().getCenterBlock().above().asLong(), "Stale target");
         h.succeed();
     }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void panelAndCoverReferences(GameTestHelper h) {
+        var first = body(h, Blocks.STONE);
+        var second = body(h, Blocks.STONE);
+        var level = h.getLevel();
+        var save = new BlueprintSaveSession(level, new Vector3d(), BoundingBox3d.EMPTY);
+        var place = new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
+        var sources = List.of(first, second);
+        var copies = copyGroup(h, first, second);
+        for (int i = 0; i < 2; i++) {
+            var b = sources.get(i);
+            save.addFrame(new SubLevelSaveFrame(i, b.getUniqueId(), b, new BoundingBox3i(b.getPlot().getBoundingBox()),
+                    b.getPlot().getCenterBlock(), b.logicalPose()));
+            place.mapSubLevel(i, b.getUniqueId(), copies.get(i), copies.get(i).getPlot().getCenterBlock());
+        }
+        long from = first.getPlot().getCenterBlock().asLong();
+        long to = second.getPlot().getCenterBlock().asLong();
+        var tag = new CompoundTag();
+        tag.putLongArray("CoveredSpacers", new long[]{0, to});
+        tag.putIntArray("SpacerCoverColors", new int[]{22, 33});
+        tag.putLong("Controller", to);
+        var modules = new ListTag();
+        var module = new CompoundTag();
+        module.putLongArray("create_aviate_links", new long[]{to, 0, from});
+        module.putLongArray("create_aviate_sources", new long[]{to});
+        module.putLong("seat_anchor", to);
+        modules.add(module);
+        tag.put("modules", modules);
+        AviateReferences.capture(save, tag);
+        var panel = copies.getFirst().getPlot().getCenterBlock();
+        long target = copies.getLast().getPlot().getCenterBlock().asLong();
+        AviateReferences.restore(place, panel, tag);
+        h.assertTrue(tag.getLong("Controller") == target && tag.getIntArray("SpacerCoverColors")[0] == 33,
+                "Lost controller or cover color");
+        h.assertTrue(java.util.Arrays.equals(module.getLongArray("create_aviate_links"), new long[]{target, panel.asLong()})
+                && module.getLong("create_aviate_link_from") == panel.asLong()
+                && module.getLong("origin_panel") == panel.asLong() && module.getLong("seat_anchor") == target
+                && module.getLongArray("create_aviate_sources")[0] == target, "Panel target or origin mismatch");
+        h.succeed();
+    }
 }
