@@ -33,6 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class PhysicsManagerServerActions {
+    public static final ResourceLocation DETAILS = SableSchematicApi.id("physics_manager/details");
     public static final ResourceLocation REFRESH = SableSchematicApi.id("physics_manager/refresh");
     public static final ResourceLocation TELEPORT_PLAYER = SableSchematicApi.id("physics_manager/teleport_player");
     public static final ResourceLocation BRING_GROUP = SableSchematicApi.id("physics_manager/bring_group");
@@ -84,7 +85,12 @@ public final class PhysicsManagerServerActions {
             return;
         }
         final CompoundTag safeData = data == null ? new CompoundTag() : data;
-        if (REFRESH.equals(action)) {
+        if (DETAILS.equals(action)) {
+            if (safeData.hasUUID("uuid")) {
+                PacketDistributor.sendToPlayer(player, new PhysicsManagerSnapshotPayload(
+                        PhysicsManagerDetails.snapshot(player.getServer(), safeData.getUUID("uuid"), safeData.getLong("request"))));
+            }
+        } else if (REFRESH.equals(action)) {
             final SubLevelOperationResult flush = SubLevelStorageFlushService.flush(player.getServer());
             sendSnapshot(player, flush.success() ? "" : flush.message(), false);
         } else if (TELEPORT_PLAYER.equals(action)) {

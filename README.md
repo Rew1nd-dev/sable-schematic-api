@@ -67,6 +67,29 @@ In-game tool:
 
 Tool-based saving and loading also require OP permission, and the player must be holding the blueprint tool.
 
+### Premade Film
+
+`sable_schematic_api:premade_film` is a consumable, material-free placement item for datapack rewards and admin tools. It is separate from the camera/manuscript/printer/projector workflow, has no recipe, and stacks to 64. Only its target resource id is stored, not the blueprint bytes.
+
+Export a blueprint normally, then put the compressed `.nbt` file in a server datapack:
+
+```text
+data/example/sable_schematics/ships/frigate.nbt
+```
+
+After enabling the pack or running `/reload`, obtain a film using an OP command:
+
+```mcfunction
+/sablebp premade give example:ships/frigate
+/give @s sable_schematic_api:premade_film[sable_schematic_api:premade_film_target="example:ships/frigate"]
+```
+
+- Main-hand right-click places at the server-side look target within normal block interaction reach (or the ray endpoint when aiming into air). The existing placement plan normalizes the basis body's orientation and preserves relative body poses, including its legacy-blueprint fallback. No terrain/collision scan is performed.
+- Survival players can use assigned films without OP. A successful placement consumes one film, except in Creative, with a 20-tick cooldown. Failed reads/validation do not consume film; recoverable placement warnings still consume one when bodies have been placed.
+- In Creative with OP level 2, sneak-right-click opens the searchable catalog. Selecting or clearing changes the entire held stack and closes only after server confirmation. The refresh button reloads the names; blueprint contents are only read when placing.
+- The id is a live datapack reference: replacing its resource and running `/reload` changes what existing films place. Removing it makes placement fail without consumption. Both existing `root_bounds` and newer `canonical_bound` blueprints use the current format version.
+- Server config `premadeFilm.maxBlueprintBytes` defaults to 16 MiB compressed; `maxNbtBytes` defaults to a separate 256 MiB NBT heap accounting budget. The editor transfers at most 4096 ids within a 512 KiB estimated id budget; larger catalogs report an error instead of truncating. Commands and placement still work for those resources.
+
 ## Build Prerequisites
 
 - JDK 21.

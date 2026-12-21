@@ -467,6 +467,8 @@ public final class PhysicsManagerUiRenderer {
         private final ConfirmationLayer confirmation;
         private long renderedRevision = Long.MIN_VALUE;
         private UUID renderedBody;
+        private DetailsInfoScroller infoScroller;
+        private float infoScroll;
 
         private DetailsLayer(final ConfirmationLayer confirmation) {
             this.confirmation = confirmation;
@@ -519,6 +521,8 @@ public final class PhysicsManagerUiRenderer {
             if (body.uuid().equals(this.renderedBody) && revision == this.renderedRevision) {
                 return;
             }
+            this.infoScroll = body.uuid().equals(this.renderedBody) && this.infoScroller != null
+                    ? this.infoScroller.scrollPosition() : 0.0F;
             this.renderedBody = body.uuid();
             this.renderedRevision = revision;
             rebuild(body);
@@ -553,14 +557,17 @@ public final class PhysicsManagerUiRenderer {
                 PhysicsManagerClientSession.closeDetails();
                 sync();
             });
-            closeRow.addChild(close);
+            final Button refreshDetails = iconButton(Icons.REPLAY,
+                    Component.translatable("gui.sable_schematic_api.physics_manager.details.refresh"));
+            refreshDetails.setOnClick(event -> PhysicsManagerClientSession.requestDetails());
+            closeRow.addChildren(refreshDetails, close);
 
             final UIElement info = new UIElement()
                     .addClass(INFO_CLASS)
                     .layout(layout -> {
                         layout.widthPercent(100);
-                        layout.height(DETAILS_INFO_HEIGHT);
-                        layout.paddingAll(3);
+                        layout.heightAuto();
+                        layout.flexShrink(0);
                         layout.flexDirection(FlexDirection.COLUMN);
                         layout.gapAll(0);
                     });
@@ -582,6 +589,22 @@ public final class PhysicsManagerUiRenderer {
                     infoRow("field.distance", body.distanceLabel()),
                     infoRow("field.group_static", staticText(group.staticState()).getString())
             );
+
+            final var snapshot = PhysicsManagerClientSession.detailsSnapshot();
+            final String state = snapshot.isEmpty() ? "loading"
+                    : snapshot.getBoolean("available") ? "loaded" : "unavailable";
+            info.addChild(infoRow("details.runtime", Component.translatable(
+                    "gui.sable_schematic_api.physics_manager.details." + state).getString()));
+            if (!snapshot.isEmpty()) {
+                info.addChild(infoRow("details.sampled_at", java.time.Instant.ofEpochMilli(
+                        snapshot.getLong("sampled_at")).toString()));
+                final var rows = snapshot.getList("rows", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                for (int i = 0; i < rows.size(); i++) {
+                    final var entry = rows.getCompound(i);
+                    info.addChild(infoRow("details." + entry.getString("key"), entry.getString("value")));
+                }
+            }
+            this.infoScroller = new DetailsInfoScroller(info, this.infoScroll);
 
             final TextField name = BlueprintLibraryUiKit.textField(
                     "physics_manager_name",
@@ -638,14 +661,15 @@ public final class PhysicsManagerUiRenderer {
                             () -> PhysicsManagerClientSession.requestSetStatic(group, body)
                     )
             );
-            panel.addChildren(closeRow, info, nameRow, actions);
+            panel.addChildren(closeRow, this.infoScroller, nameRow, actions);
             addChild(panel);
         }
 
         private UIElement infoRow(final String key, final String value) {
             final UIElement row = new UIElement().layout(layout -> {
                 layout.widthPercent(100);
-                layout.height(DETAILS_INFO_ROW_HEIGHT);
+                layout.heightAuto();
+                layout.minHeight(DETAILS_INFO_ROW_HEIGHT);
                 layout.flexDirection(FlexDirection.ROW);
                 layout.gapAll(4);
                 layout.flexShrink(0);
@@ -653,15 +677,20 @@ public final class PhysicsManagerUiRenderer {
             final Label keyLabel = detailLabel(Component.translatable(
                     "gui.sable_schematic_api.physics_manager." + key
             ), Horizontal.LEFT);
+            keyLabel.style(style -> style.tooltips(Component.translatable(
+                    "gui.sable_schematic_api.physics_manager." + key)));
             keyLabel.layout(layout -> {
                 layout.width(DETAILS_INFO_KEY_WIDTH);
                 layout.height(DETAILS_INFO_ROW_HEIGHT);
                 layout.flexShrink(0);
             });
             final Label valueLabel = detailLabel(Component.literal(value), Horizontal.LEFT);
+            valueLabel.style(style -> style.tooltips(Component.literal(value)));
+            valueLabel.textStyle(style -> style.adaptiveHeight(true).textWrap(TextWrap.WRAP));
             valueLabel.layout(layout -> {
                 layout.flex(1);
-                layout.height(DETAILS_INFO_ROW_HEIGHT);
+                layout.heightAuto();
+                layout.minHeight(DETAILS_INFO_ROW_HEIGHT);
                 layout.flexShrink(1);
             });
             row.addChildren(keyLabel, valueLabel);
@@ -698,6 +727,30 @@ public final class PhysicsManagerUiRenderer {
 
         private String triple(final double x, final double y, final double z) {
             return String.format(Locale.ROOT, "%.2f, %.2f, %.2f", x, y, z);
+        }
+    }
+
+    private static final class DetailsInfoScroller extends ScrollerView {
+        private DetailsInfoScroller(final UIElement content, final float scroll) {
+            addClass(INFO_CLASS);
+            layout(layout -> {
+                layout.widthPercent(100);
+                layout.height(DETAILS_INFO_HEIGHT);
+                layout.flexShrink(0);
+            });
+            viewPort(port -> port.layout(layout -> layout.paddingAll(3)));
+            viewContainer(container -> container.layout(layout -> {
+                layout.widthPercent(100);
+                layout.heightAuto();
+                layout.flexDirection(FlexDirection.COLUMN);
+            }));
+            addScrollViewChild(content);
+            verticalScroller.setNormalizedValue(scroll, false);
+        }
+
+        private float scrollPosition() {
+            final float value = verticalScroller.getNormalizedValue();
+            return Float.isFinite(value) ? value : 0.0F;
         }
     }
 

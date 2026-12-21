@@ -351,6 +351,10 @@ tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
 
+// NBT/resource tests use Minecraft and compile-only mod types without starting a game instance.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+
 tasks.named('javadoc', Javadoc).configure {
     include 'dev/rew1nd/sableschematicapi/api/blueprint/**'
     options.encoding = 'UTF-8'

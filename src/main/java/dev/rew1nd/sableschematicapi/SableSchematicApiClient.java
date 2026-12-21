@@ -17,6 +17,8 @@ import dev.rew1nd.sableschematicapi.tool.client.BlueprintToolClientEvents;
 import dev.rew1nd.sableschematicapi.tool.client.input.BlueprintToolKeyMappings;
 import dev.rew1nd.sableschematicapi.survival.honeywelder.client.HoneyWelderClientEvents;
 import dev.rew1nd.sableschematicapi.survival.physicsmanager.client.PhysicsManagerClientSession;
+import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmItem;
+import dev.rew1nd.sableschematicapi.survival.premade.client.PremadeFilmClientSession;
 import foundry.veil.platform.VeilEventPlatform;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -44,6 +46,7 @@ public final class SableSchematicApiClient {
         BlueprintManuscriptClientAccess.register(ManuscriptClientSession::begin);
         ManuscriptClientSession.register();
         NeoForge.EVENT_BUS.addListener(ManuscriptClientSession::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(PremadeFilmClientSession::onLoggingOut);
     }
 
     private static void clientSetup(final FMLClientSetupEvent event) {
@@ -58,6 +61,12 @@ public final class SableSchematicApiClient {
                     SableSchematicApiItems.FILM.get(),
                     SableSchematicApi.id("recorded"),
                     (stack, level, entity, seed) -> FilmItem.state(stack).isRecorded() ? 1.0F : 0.0F
+            );
+
+            ItemProperties.register(
+                    SableSchematicApiItems.PREMADE_FILM.get(),
+                    SableSchematicApi.id("pointed"),
+                    (stack, level, entity, seed) -> PremadeFilmItem.target(stack) == null ? 0.0F : 1.0F
             );
 
             if (ModList.get().isLoaded("create")) {

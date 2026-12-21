@@ -40,6 +40,8 @@ public final class PhysicsManagerClientSession {
     private static float scroll;
     private static UUID detailsBody;
     private static boolean detailsOpen;
+    private static long detailsRequest;
+    private static CompoundTag detailsSnapshot = new CompoundTag();
     private static long highlightUntil;
     private static boolean registered;
 
@@ -57,6 +59,14 @@ public final class PhysicsManagerClientSession {
 
     public static void handleSnapshot(final PhysicsManagerSnapshotPayload payload) {
         final CompoundTag root = payload.data();
+        if (root.getBoolean("details")) {
+            if (detailsOpen && root.getBoolean("authorized") && root.hasUUID("uuid")
+                    && root.getUUID("uuid").equals(detailsBody) && root.getLong("request") == detailsRequest) {
+                detailsSnapshot = root.copy();
+                viewRevision++;
+            }
+            return;
+        }
         snapshotRevision = root.getLong("revision");
         if (!root.getBoolean("authorized")) {
             status = Component.literal(root.getString("status")).withStyle(ChatFormatting.RED);
@@ -278,8 +288,25 @@ public final class PhysicsManagerClientSession {
     public static void openDetails(final PhysicsManagerBodyEntry body) {
         detailsBody = body.uuid();
         detailsOpen = true;
+        detailsSnapshot = new CompoundTag();
         NAME_DRAFTS.putIfAbsent(body.uuid(), body.name() == null ? "" : body.name());
+        requestDetails();
         viewRevision++;
+    }
+
+    public static void requestDetails() {
+        if (!detailsOpen || detailsBody == null) {
+            return;
+        }
+        final CompoundTag data = new CompoundTag();
+        data.putUUID("uuid", detailsBody);
+        data.putLong("request", ++detailsRequest);
+        send(PhysicsManagerServerActions.DETAILS, data);
+        viewRevision++;
+    }
+
+    public static CompoundTag detailsSnapshot() {
+        return detailsSnapshot.copy();
     }
 
     public static void closeDetails() {
@@ -365,6 +392,8 @@ public final class PhysicsManagerClientSession {
         scroll = 0.0F;
         detailsBody = null;
         detailsOpen = false;
+        detailsSnapshot = new CompoundTag();
+        detailsRequest++;
         highlightUntil = 0L;
         CameraBodyOutlineRenderer.updateManager(Set.of());
     }

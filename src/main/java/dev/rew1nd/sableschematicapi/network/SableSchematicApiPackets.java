@@ -11,6 +11,8 @@ import dev.rew1nd.sableschematicapi.survival.honeywelder.client.HoneyWelderClien
 import dev.rew1nd.sableschematicapi.api.honeywelder.HoneyWelderCancelReason;
 import dev.rew1nd.sableschematicapi.survival.physicsmanager.PhysicsManagerServerActions;
 import dev.rew1nd.sableschematicapi.survival.physicsmanager.client.PhysicsManagerClientSession;
+import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmServerActions;
+import dev.rew1nd.sableschematicapi.survival.premade.client.PremadeFilmClientSession;
 import dev.rew1nd.sableschematicapi.tool.client.sublevel.BlueprintToolServerSubLevelAction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -92,6 +94,10 @@ public final class SableSchematicApiPackets {
         BlueprintToolServerActions.registerDefaults();
         PhysicsManagerServerActions.register();
         final PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(PremadeFilmActionPayload.TYPE, PremadeFilmActionPayload.STREAM_CODEC,
+                SableSchematicApiPackets::handlePremadeFilmAction);
+        registrar.playToClient(PremadeFilmCatalogPayload.TYPE, PremadeFilmCatalogPayload.STREAM_CODEC,
+                SableSchematicApiPackets::handlePremadeFilmCatalog);
         registrar.playToServer(BlueprintToolActionPayload.TYPE, BlueprintToolActionPayload.STREAM_CODEC, SableSchematicApiPackets::handleActionRequest);
         registrar.playToClient(BlueprintToolSaveResultPayload.TYPE, BlueprintToolSaveResultPayload.STREAM_CODEC, SableSchematicApiPackets::handleSaveResult);
         registrar.playToClient(BlueprintToolSubLevelListPayload.TYPE, BlueprintToolSubLevelListPayload.STREAM_CODEC, SableSchematicApiPackets::handleSubLevelList);
@@ -107,6 +113,16 @@ public final class SableSchematicApiPackets {
         registrar.playToClient(HoneyWelderSessionPayload.TYPE, HoneyWelderSessionPayload.STREAM_CODEC, SableSchematicApiPackets::handleHoneyWelderSession);
         registrar.playToServer(PhysicsManagerActionPayload.TYPE, PhysicsManagerActionPayload.STREAM_CODEC, SableSchematicApiPackets::handlePhysicsManagerAction);
         registrar.playToClient(PhysicsManagerSnapshotPayload.TYPE, PhysicsManagerSnapshotPayload.STREAM_CODEC, SableSchematicApiPackets::handlePhysicsManagerSnapshot);
+    }
+
+    private static void handlePremadeFilmAction(final PremadeFilmActionPayload payload, final IPayloadContext context) {
+        if (context.player() instanceof final ServerPlayer player) {
+            PremadeFilmServerActions.handle(player, payload);
+        }
+    }
+
+    private static void handlePremadeFilmCatalog(final PremadeFilmCatalogPayload payload, final IPayloadContext context) {
+        PremadeFilmClientSession.handle(payload);
     }
 
     private static void handleActionRequest(final BlueprintToolActionPayload payload, final IPayloadContext context) {

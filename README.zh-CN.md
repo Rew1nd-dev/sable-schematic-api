@@ -65,6 +65,29 @@ OP 命令：
 
 工具保存/加载同样要求玩家拥有 OP 权限，并且必须手持蓝图工具。
 
+### 预制胶卷
+
+`sable_schematic_api:premade_film` 用于数据包奖励和管理员工具，可免材料直接放置蓝图。它独立于相机、手稿、打印机、投影仪流程，没有配方，最多堆叠 64 个。物品只保存目标资源 ID，不保存蓝图内容。
+
+正常导出蓝图后，将压缩的 `.nbt` 文件放进服务端数据包：
+
+```text
+data/example/sable_schematics/ships/frigate.nbt
+```
+
+启用数据包或执行 `/reload` 后，使用 OP 命令获取：
+
+```mcfunction
+/sablebp premade give example:ships/frigate
+/give @s sable_schematic_api:premade_film[sable_schematic_api:premade_film_target="example:ships/frigate"]
+```
+
+- 主手右键在服务端视线目标处放置，使用玩家正常方块交互距离；看向空气时使用射线终点。复用当前 placement plan，将 basis 朝向归零并保留各 body 的相对姿态，同时保留旧蓝图的兼容路径。不做地形或碰撞扫描。
+- 生存玩家无需 OP 即可使用已指定蓝图的胶卷。成功放置消耗一个，创造模式不消耗，冷却 20 tick。读取或校验失败不消耗；已生成 body、但带有可恢复放置警告时仍消耗一个。
+- 创造模式且拥有 2 级 OP 权限时，潜行右键打开可搜索目录。选择或清空会修改整叠胶卷，收到服务端确认后关闭面板。刷新按钮只读取名称，实际放置时才读取蓝图内容。
+- 资源 ID 是动态引用：替换文件并执行 `/reload` 会影响已有胶卷；删除资源后放置报错且不消耗。支持当前格式版本下的旧 `root_bounds` 和新 `canonical_bound` 蓝图。
+- 服务端配置 `premadeFilm.maxBlueprintBytes` 默认限制压缩文件 16 MiB，`maxNbtBytes` 独立限制 NBT 内存计量预算 256 MiB。面板最多传输 4096 个 ID，且 ID 估算总量不超过 512 KiB；超限会提示错误而非截断，命令和放置仍可使用这些资源。
+
 ## 构建前置条件
 
 - JDK 21。

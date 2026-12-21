@@ -14,6 +14,9 @@ import dev.rew1nd.sableschematicapi.blueprint.tool.BlueprintToolService;
 import dev.rew1nd.sableschematicapi.survival.BlueprintDataItem;
 import dev.rew1nd.sableschematicapi.survival.BlueprintPayloads;
 import dev.rew1nd.sableschematicapi.survival.BlueprintServerFiles;
+import dev.rew1nd.sableschematicapi.survival.SableSchematicApiDataComponents;
+import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmCatalog;
+import dev.rew1nd.sableschematicapi.tool.SableSchematicApiItems;
 import dev.rew1nd.sableschematicapi.sublevel.LoadedSubLevelTeleportService;
 import dev.rew1nd.sableschematicapi.sublevel.PendingSubLevelLoadTeleportService;
 import dev.rew1nd.sableschematicapi.sublevel.PendingSubLevelDirectoryRemovalService;
@@ -24,6 +27,8 @@ import dev.rew1nd.sableschematicapi.sublevel.SubLevelStorageFlushService;
 import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
@@ -100,6 +105,12 @@ public final class SableBlueprintCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> root(final String literal) {
         return Commands.literal(literal)
                 .requires(commandSourceStack -> commandSourceStack.hasPermission(2))
+                .then(Commands.literal("premade")
+                        .then(Commands.literal("give")
+                                .then(Commands.argument("id", ResourceLocationArgument.id())
+                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(
+                                                PremadeFilmCatalog.list(), builder))
+                                        .executes(SableBlueprintCommands::givePremadeFilm))))
                 .then(Commands.literal("save")
                         .then(Commands.argument("pos", Vec3Argument.vec3(false))
                                 .then(Commands.argument("radius", DoubleArgumentType.doubleArg(0.0))
@@ -128,6 +139,23 @@ public final class SableBlueprintCommands {
                                 .then(Commands.argument("uuid", UuidArgument.uuid())
                                         .suggests(SUGGEST_SUB_LEVELS)
                                         .executes(SableBlueprintCommands::bringSubLevelToPlayer))));
+    }
+
+    private static int givePremadeFilm(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        final var id = ResourceLocationArgument.getId(ctx, "id");
+        final var source = ctx.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        if (!PremadeFilmCatalog.contains(id)) {
+            source.sendFailure(Component.translatable("message.sable_schematic_api.premade_film.missing", id.toString()));
+            return 0;
+        }
+        final ItemStack stack = new ItemStack(SableSchematicApiItems.PREMADE_FILM.get());
+        stack.set(SableSchematicApiDataComponents.PREMADE_FILM_TARGET.get(), id);
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        source.sendSuccess(() -> Component.translatable("message.sable_schematic_api.premade_film.given", id.toString()), true);
+        return 1;
     }
 
     private static int saveSchematic(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

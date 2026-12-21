@@ -9,6 +9,7 @@ import dev.rew1nd.sableschematicapi.survival.honeywelder.HoneyWelderState;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -34,6 +35,12 @@ public final class SableSchematicApiDataComponents {
                             .networkSynchronized(ByteBufCodecs.fromCodec(FilmState.CODEC))
                             .build()
             );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> PREMADE_FILM_TARGET =
+            COMPONENTS.register("premade_film_target", () -> DataComponentType.<ResourceLocation>builder()
+                    .persistent(ResourceLocation.CODEC)
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC)
+                    .build());
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<FilmPrinterPortableState>>
             FILM_PRINTER_PORTABLE_STATE = COMPONENTS.register(

@@ -1,0 +1,9 @@
+{
+  "parent": "sable_schematic_api:item/film",
+  "overrides": [
+    {
+      "predicate": { "sable_schematic_api:pointed": 1 },
+      "model": "sable_schematic_api:item/premade_film_pointed"
+    }
+  ]
+}

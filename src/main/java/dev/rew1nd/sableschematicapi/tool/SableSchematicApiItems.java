@@ -13,6 +13,7 @@ import dev.rew1nd.sableschematicapi.survival.honeywelder.HoneyWelderItem;
 import dev.rew1nd.sableschematicapi.survival.honeywelder.HoneyWelderState;
 import dev.rew1nd.sableschematicapi.survival.filmprinter.FilmPrinterItem;
 import dev.rew1nd.sableschematicapi.survival.physicsmanager.PhysicsManagerItem;
+import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -65,6 +66,10 @@ public final class SableSchematicApiItems {
             () -> new FilmItem(new Item.Properties()
                     .stacksTo(64)
                     .component(SableSchematicApiDataComponents.FILM_STATE.get(), FilmState.EMPTY))
+    );
+
+    public static final DeferredHolder<Item, PremadeFilmItem> PREMADE_FILM = ITEMS.register(
+            "premade_film", () -> new PremadeFilmItem(new Item.Properties().stacksTo(64))
     );
 
     public static final DeferredHolder<Item, BlockItem> BLUEPRINT_CANNON = ITEMS.register(

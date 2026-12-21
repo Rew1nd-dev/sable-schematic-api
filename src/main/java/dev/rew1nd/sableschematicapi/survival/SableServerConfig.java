@@ -10,6 +10,8 @@ public final class SableServerConfig {
     public static final ModConfigSpec.IntValue CAMERA_MAX_CAPTURED_BODIES;
     public static final ModConfigSpec.IntValue CAMERA_MAX_BLUEPRINT_BYTES;
     public static final ModConfigSpec.IntValue MANUSCRIPT_MAX_UPLOAD_BYTES;
+    public static final ModConfigSpec.IntValue PREMADE_FILM_MAX_BYTES;
+    public static final ModConfigSpec.IntValue PREMADE_FILM_MAX_NBT_BYTES;
 
     public static final ModConfigSpec.IntValue FILM_PRINTER_BLOCKS_PER_TICK;
 
@@ -43,6 +45,15 @@ public final class SableServerConfig {
         MANUSCRIPT_MAX_UPLOAD_BYTES = BUILDER
                 .comment("Maximum compressed byte size of one blueprint manuscript upload.")
                 .defineInRange("maxUploadBytes", 16 * 1024 * 1024, 1_024, 256 * 1024 * 1024);
+        BUILDER.pop();
+
+        BUILDER.push("premadeFilm");
+        PREMADE_FILM_MAX_BYTES = BUILDER
+                .comment("Maximum compressed byte size of one datapack premade blueprint.")
+                .defineInRange("maxBlueprintBytes", 16 * 1024 * 1024, 1_024, 256 * 1024 * 1024);
+        PREMADE_FILM_MAX_NBT_BYTES = BUILDER
+                .comment("NBT heap accounting budget when decompressing a premade blueprint, independent of file size.")
+                .defineInRange("maxNbtBytes", 256 * 1024 * 1024, 1_024, 1024 * 1024 * 1024);
         BUILDER.pop();
 
         BUILDER.push("filmPrinter");

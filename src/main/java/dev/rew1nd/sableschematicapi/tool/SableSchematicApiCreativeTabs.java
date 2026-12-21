@@ -24,6 +24,7 @@ public final class SableSchematicApiCreativeTabs {
                         output.accept(SableSchematicApiItems.HONEY_WELDER.get());
                         output.accept(SableSchematicApiItems.BLUEPRINT_MANUSCRIPT.get());
                         output.accept(SableSchematicApiItems.FILM.get());
+                        output.accept(SableSchematicApiItems.PREMADE_FILM.get());
                         output.accept(SableSchematicApiItems.FILM_PRINTER.get());
                         output.accept(SableSchematicApiItems.PROJECTOR.get());
                         output.accept(SableSchematicApiItems.PROJECTOR_BASE.get());

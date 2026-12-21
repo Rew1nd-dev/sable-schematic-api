@@ -20,6 +20,7 @@ import dev.rew1nd.sableschematicapi.survival.honeywelder.HoneyWelderServerSessio
 import dev.rew1nd.sableschematicapi.survival.projector.ProjectorForceLoadTickets;
 import dev.rew1nd.sableschematicapi.survival.projector.ProjectorTerrainScanScheduler;
 import dev.rew1nd.sableschematicapi.survival.projector.ProjectorRevealGroups;
+import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmCatalog;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import dev.rew1nd.sableschematicapi.sublevel.PendingSubLevelLoadTeleportService;
@@ -55,6 +56,8 @@ public final class SableSchematicApi {
         SableSchematicApiCreativeTabs.register(modEventBus);
         SableSchematicApiPackets.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(SableBlueprintCommands::register);
+        NeoForge.EVENT_BUS.addListener(PremadeFilmCatalog::onAddReloadListeners);
+        NeoForge.EVENT_BUS.addListener(PremadeFilmCatalog::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PendingSubLevelLoadTeleportService::tick);
         NeoForge.EVENT_BUS.addListener(PendingSubLevelLoadTeleportService::onServerStopped);
         NeoForge.EVENT_BUS.addListener(PendingSubLevelDirectoryRemovalService::tick);
