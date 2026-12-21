@@ -6,12 +6,14 @@ import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintEntityMapper;
 import dev.rew1nd.sableschematicapi.compat.aviate.ContraptionBearingTarget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
 
 final class CreateContraptionEntityMapper implements SableBlueprintEntityMapper {
     private static final String CONTRAPTION = "Contraption";
     private static final String ANCHOR = "Anchor";
+    private static final String LOCAL_ANCHOR = "sable_schematic_api:local_anchor";
     private static final String X = "X";
     private static final String Y = "Y";
     private static final String Z = "Z";
@@ -23,7 +25,16 @@ final class CreateContraptionEntityMapper implements SableBlueprintEntityMapper 
         }
 
         final CompoundTag tag = defaultTag.copy();
-        ContraptionBearingTarget.capture(context.session(), context.blueprintSubLevelId(), tag.getCompound(CONTRAPTION));
+        final CompoundTag contraption = tag.getCompound(CONTRAPTION);
+        ContraptionBearingTarget.capture(context.session(), context.blueprintSubLevelId(), contraption);
+        // Create 6 writes an int array. Distinguish new local anchors from legacy absolute arrays.
+        if (contraption.contains(ANCHOR, Tag.TAG_INT_ARRAY)) {
+            NbtUtils.readBlockPos(contraption, ANCHOR).ifPresent(pos -> {
+                contraption.put(ANCHOR, NbtUtils.writeBlockPos(pos.subtract(context.blocksOrigin())));
+                contraption.putBoolean(LOCAL_ANCHOR, true);
+            });
+            return tag;
+        }
         final @Nullable BlockPos anchor = readAnchor(tag);
         if (anchor == null) {
             return tag;
@@ -43,7 +54,14 @@ final class CreateContraptionEntityMapper implements SableBlueprintEntityMapper 
         final @Nullable BlockPos localAnchor = readAnchor(tag);
         final @Nullable BlockPos origin = context.placedBlocksOrigin();
         final CompoundTag copy = tag.copy();
-        ContraptionBearingTarget.restore(context.session(), copy.getCompound(CONTRAPTION));
+        final CompoundTag contraption = copy.getCompound(CONTRAPTION);
+        ContraptionBearingTarget.restore(context.session(), contraption);
+        if (origin != null && contraption.getBoolean(LOCAL_ANCHOR)) {
+            NbtUtils.readBlockPos(contraption, ANCHOR).ifPresent(pos ->
+                    contraption.put(ANCHOR, NbtUtils.writeBlockPos(origin.offset(pos))));
+            contraption.remove(LOCAL_ANCHOR);
+            return copy;
+        }
         if (localAnchor == null || origin == null) {
             return copy;
         }
