@@ -9,6 +9,7 @@ build/
 doc/
 .agents/
 libs/*.jar
+libs/aviate-test/
 !libs/.gitkeep
 compileOnlyLibs/*.jar
 !compileOnlyLibs/.gitkeep

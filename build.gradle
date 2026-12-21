@@ -18,15 +18,25 @@ version = mod_version
 group = mod_group_id
 
 def libsDir = layout.projectDirectory.dir("libs")
+def aviateTests = providers.gradleProperty("aviateTests").isPresent()
+if (aviateTests) {
+    sourceSets.main.java.srcDir("src/aviateTest/java")
+}
 def localLibJars = fileTree(libsDir.asFile) {
     include "*.jar"
+    if (aviateTests) {
+        exclude "create-aeronautics-*.jar"
+        include "aviate-test/*.jar"
+    }
 }
 def compileOnlyLibsDir = layout.projectDirectory.dir("compileOnlyLibs")
 def compileOnlyLibJars = fileTree(compileOnlyLibsDir.asFile) {
     include "*.jar"
 }
-def createAeronauticsBundledJar = libsDir.file("create-aeronautics-${project.create_aeronautics_version}.jar").asFile
-def extractedCreateAeronauticsDir = layout.buildDirectory.dir("compat/create-aeronautics-${project.create_aeronautics_version}")
+def createAeronauticsBundledJar = aviateTests ? fileTree("libs/aviate-test").matching {
+    include "create-aeronautics-*.jar"
+}.singleFile : libsDir.file("create-aeronautics-${project.create_aeronautics_version}.jar").asFile
+def extractedCreateAeronauticsDir = layout.buildDirectory.dir("compat/${createAeronauticsBundledJar.name.replace(".jar", "")}")
 def extractCreateAeronauticsModules = tasks.register("extractCreateAeronauticsModules", Copy) {
     group = "compatibility"
     description = "Extracts Simulated/Aeronautics/Offroad module jars from the Create Aeronautics bundled jar."
@@ -43,14 +53,7 @@ def extractCreateAeronauticsModules = tasks.register("extractCreateAeronauticsMo
     into(extractedCreateAeronauticsDir)
 }
 
-def createAeronauticsModuleJars = files({
-    if (!createAeronauticsBundledJar.isFile()) {
-        return []
-    }
-    fileTree(extractedCreateAeronauticsDir.get().asFile) {
-        include "*.jar"
-    }.files
-})
+def createAeronauticsModuleJars = fileTree(extractedCreateAeronauticsDir) { include "*.jar" }
 createAeronauticsModuleJars.builtBy(extractCreateAeronauticsModules)
 
 sourceSets.main.resources {
@@ -198,7 +201,8 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            gameDirectory = project.file('build/aviate-gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', aviateTests ? 'minecraft' : project.mod_id
         }
 
         data {
@@ -284,6 +288,9 @@ dependencies {
 
     // Jars copied into compileOnlyLibs/ are visible to compilation only and are not loaded by runClient.
     compileOnly compileOnlyLibJars
+    if (aviateTests) {
+        localRuntime fileTree('compileOnlyLibs') { include 'create_aviate-*.jar' }
+    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

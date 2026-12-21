@@ -51,10 +51,24 @@ public final class ProjectorForceLoadTickets {
             }
             for (final SubLevelLoadingTicket<?> ticket :
                     new ArrayList<>(entry.getValue().tickets())) {
-                if (ticket.getType() == PROJECTOR && ticket.getKey() instanceof final String key) {
+                if (access(ticket, "type", "getType") == PROJECTOR
+                        && access(ticket, "key", "getKey") instanceof final String key) {
                     release(container, serverSubLevel, key);
                 }
             }
+        }
+    }
+
+    // Sable 2.0.6 uses record accessors; 2.0.0 exposes JavaBean getters.
+    private static Object access(SubLevelLoadingTicket<?> ticket, String name, String legacy) {
+        try {
+            try {
+                return SubLevelLoadingTicket.class.getMethod(name).invoke(ticket);
+            } catch (NoSuchMethodException oldVersion) {
+                return SubLevelLoadingTicket.class.getMethod(legacy).invoke(ticket);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read Sable ticket " + name, e);
         }
     }
 }

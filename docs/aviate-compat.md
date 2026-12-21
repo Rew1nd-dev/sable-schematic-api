@@ -24,3 +24,8 @@
 ## 执行记录
 
 - 计划阶段：核对上述源码和两个放置器；工作区已有预制胶卷、物理管理器、版本变动，不纳入本次提交。Aviate 声明的 NeoForge、Sable、Offroad 下限高于仓库默认值，优先走独立测试配置。
+- 阶段 0：独立 build/aviate-gametest 启动成功，1/1 GameTest 通过。修复首次构建枚举嵌套 jar 时机，兼容 Sable 新旧 ticket 读取接口。当前仓库默认版本不变。测试命令（PowerShell）：
+```powershell
+.\gradlew.bat runGameTestServer -PaviateTests '-Pneo_version=21.1.248' '-Psable_version=2.0.6'  --console=plain
+```
+除仓库原有依赖，compileOnlyLibs 需要 create_aviate-0.1.0-beta.jar；测试另需 libs/aviate-test 下放置 create-aeronautics-bundled-1.21.1-1.3.3.jar、struts 1.3.1、dashpanels 2.1、createdieselgenerators 1.3.15。仅测试模式启用该目录并替换旧 Aeronautics，不提交第三方 jar。
