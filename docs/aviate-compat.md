@@ -30,3 +30,4 @@
 ```
 除仓库原有依赖，compileOnlyLibs 需要 create_aviate-0.1.0-beta.jar；测试另需 libs/aviate-test 下放置 create-aeronautics-bundled-1.21.1-1.3.3.jar、struts 1.3.1、dashpanels 2.1、createdieselgenerators 1.3.15。仅测试模式启用该目录并替换旧 Aeronautics，不提交第三方 jar。
 - 阶段 1：2/2 GameTest 通过。真实 Sable 单方块子体上的虚拟挂钩在 AABB 外，经 exportSelected、NBT 和同步放置后保留安装角度。使用原生 pasteSchematic；只保存宿主存在的模块。
+- 阶段 2：4/4 GameTest 通过。跨体真实线盘、三体 Hose Hook 双端口级联、方向和外连清理通过。单份边记录端口/层级，按端点提交完整列表；其它材质走同一序列化路径，未对每种张力和供油行为作实机断言。

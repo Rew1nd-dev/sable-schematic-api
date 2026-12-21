@@ -31,6 +31,13 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
         var hosts = new HashMap<BlockPos, BlueprintSavedBlock>();
         for (var block : session.savedBlocks().blocks()) {
             hosts.put(block.storagePos(), block);
+            var be = block.blockEntity();
+            if (be instanceof CableEndpointBlockEntity || be instanceof HoseConnectorBlockEntity) {
+                var node = new CompoundTag();
+                node.put("host", BlueprintRefTags.write(block.ref()));
+                node.putBoolean("hose", be instanceof HoseConnectorBlockEntity);
+                nodes.put(be, node);
+            }
         }
         for (var cable : VirtualCableSpools.modules(level)) {
             if (!cable.isVirtualModule()) continue;
@@ -54,6 +61,7 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
         var list = new ListTag();
         list.addAll(nodes.values());
         data.put("nodes", list);
+        AviateLinks.capture(session, nodes, data);
     }
 
     private static void addModule(Map<BlockEntity, CompoundTag> nodes, BlockEntity be, BlueprintSavedBlock host,
@@ -90,11 +98,14 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
         for (var block : session.placedBlocks().blocks()) placed.put(block.ref(), block);
         var modules = new ListTag();
         var connectors = new ListTag();
+        var targets = new HashMap<Integer, AviateLinks.Target>();
         for (int i = 0; i < nodes.size(); i++) {
             var node = nodes.getCompound(i);
             var host = BlueprintRefTags.read(node, "host").map(placed::get).orElse(null);
             if (host == null) continue;
             var pos = host.storagePos().offset(BlockPos.of(node.getLong("offset")));
+            targets.put(i, new AviateLinks.Target(pos, host.placedSubLevelUuid(), node));
+            if (!node.contains("State")) continue;
             var entry = new CompoundTag();
             entry.putLong("Pos", pos.asLong());
             entry.putUUID("Space", host.placedSubLevelUuid());
@@ -112,5 +123,6 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             root.put("Connectors", connectors);
             VirtualHoseConnectors.pasteSchematic(session.level(), root);
         }
+        AviateLinks.restore(session, targets, data);
     }
 }

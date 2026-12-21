@@ -6,6 +6,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import com.cappe.aviate.CreateAirframes;
+import com.cappe.aviate.content.CableEndpointBlockEntity;
+import com.cappe.aviate.content.HoseConnectorBlockEntity;
+import com.cappe.aviate.content.VirtualHoseConnectors;
 import com.cappe.aviate.content.CableAttachmentBlock;
 import com.cappe.aviate.content.VirtualCableSpools;
 import dev.rew1nd.sableschematicapi.blueprint.*;
@@ -80,5 +84,60 @@ public final class AviateGameTests {
         var result = SableBlueprintPlacer.place(level, blueprint, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)).add(0, 10, 0));
         helper.assertTrue(result.diagnostics().isEmpty(), result.diagnostics().diagnostics().toString());
         return (ServerSubLevel) SubLevelContainer.getContainer(level).getSubLevel(result.subLevelUuidMap().get(source));
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void hoseChain(GameTestHelper h) {
+        var hook = CreateAirframes.HOSE_HOOK.get();
+        var a = body(h, hook);
+        var b = body(h, hook);
+        var c = body(h, hook);
+        var first = hose(h, a);
+        var middle = hose(h, b);
+        var last = hose(h, c);
+        var item = CreateAirframes.FUEL_HOSE.get().getDefaultInstance();
+        h.assertTrue(first.connect(0, middle, 1, item) && middle.connect(0, last, 1, item), "Cannot connect fixture");
+        var isolated = hose(h, duplicate(h, b));
+        h.assertTrue(isolated.link(0) == null && isolated.link(1) == null, "Dangling hose to original");
+        var result = copyGroup(h, a, b, c);
+        var copy = hose(h, result.get(1));
+        h.assertTrue(copy.link(0) != null && copy.link(1) != null, "Lost a branch");
+        h.assertTrue(VirtualHoseConnectors.findLinked(copy, copy.link(0)) == hose(h, result.get(2))
+                && VirtualHoseConnectors.findLinked(copy, copy.link(1)) == hose(h, result.get(0)), "Wrong hose target");
+        h.assertTrue(copy.link(0).origin() && !copy.link(1).origin(), "Reversed hose");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void wireAcrossBodies(GameTestHelper h) {
+        var a = body(h, CreateAirframes.CABLE_SPOOL.get());
+        var b = body(h, CreateAirframes.CABLE_SPOOL.get());
+        var first = cable(h, a);
+        var last = cable(h, b);
+        h.assertTrue(first.connect(last, CreateAirframes.MECHANICAL_WIRE.get().getDefaultInstance()), "Cannot connect spools");
+        var result = copyGroup(h, a, b);
+        var copy = cable(h, result.getFirst());
+        h.assertTrue(copy.links().size() == 1 && copy.remote(copy.links().getFirst()) == cable(h, result.getLast()),
+                "Wrong cable end");
+        h.assertTrue(cable(h, duplicate(h, a)).links().isEmpty(), "External wire copied");
+        h.succeed();
+    }
+
+    private static HoseConnectorBlockEntity hose(GameTestHelper h, ServerSubLevel body) {
+        return (HoseConnectorBlockEntity) h.getLevel().getBlockEntity(body.getPlot().getCenterBlock());
+    }
+
+    private static CableEndpointBlockEntity cable(GameTestHelper h, ServerSubLevel body) {
+        return (CableEndpointBlockEntity) h.getLevel().getBlockEntity(body.getPlot().getCenterBlock());
+    }
+
+    private static List<ServerSubLevel> copyGroup(GameTestHelper h, ServerSubLevel... bodies) {
+        var level = h.getLevel();
+        var ids = java.util.Arrays.stream(bodies).map(b -> b.getUniqueId()).toList();
+        var saved = SableBlueprintExporter.exportSelected(level, Vec3.ZERO, ids);
+        var result = SableBlueprintPlacer.place(level, SableBlueprint.load(saved.save()), new Vec3(0, 150, 0));
+        h.assertTrue(result.diagnostics().isEmpty(), result.diagnostics().diagnostics().toString());
+        return ids.stream().map(id -> (ServerSubLevel) SubLevelContainer.getContainer(level)
+                .getSubLevel(result.subLevelUuidMap().get(id))).toList();
     }
 }
