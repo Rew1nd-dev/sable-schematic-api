@@ -29,3 +29,4 @@
 .\gradlew.bat runGameTestServer -PaviateTests '-Pneo_version=21.1.248' '-Psable_version=2.0.6'  --console=plain
 ```
 除仓库原有依赖，compileOnlyLibs 需要 create_aviate-0.1.0-beta.jar；测试另需 libs/aviate-test 下放置 create-aeronautics-bundled-1.21.1-1.3.3.jar、struts 1.3.1、dashpanels 2.1、createdieselgenerators 1.3.15。仅测试模式启用该目录并替换旧 Aeronautics，不提交第三方 jar。
+- 阶段 1：2/2 GameTest 通过。真实 Sable 单方块子体上的虚拟挂钩在 AABB 外，经 exportSelected、NBT 和同步放置后保留安装角度。使用原生 pasteSchematic；只保存宿主存在的模块。
