@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import com.cappe.aviate.content.WingSplits;
+import dev.rew1nd.sableschematicapi.api.blueprint.*;
 import com.cappe.aviate.CreateAirframes;
 import com.cappe.aviate.content.CableEndpointBlockEntity;
 import com.cappe.aviate.content.HoseConnectorBlockEntity;
@@ -139,5 +141,44 @@ public final class AviateGameTests {
         h.assertTrue(result.diagnostics().isEmpty(), result.diagnostics().diagnostics().toString());
         return ids.stream().map(id -> (ServerSubLevel) SubLevelContainer.getContainer(level)
                 .getSubLevel(result.subLevelUuidMap().get(id))).toList();
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void simulatedBearingPair(GameTestHelper h) {
+        var parent = body(h, CreateAirframes.SIMULATED_CABLE_BEARING.get());
+        var child = body(h, Blocks.STONE);
+        var endpoint = cable(h, parent);
+        endpoint.setSimulatedSubLevel(child.getUniqueId(), BlockPos.ZERO, endpoint.getBlockPos().west(),
+                child.getPlot().getCenterBlock().east());
+        endpoint.setSplits(List.of(new WingSplits.Split(endpoint.getBlockPos(), 1, 2, 3, new CompoundTag())));
+        var copies = copyGroup(h, parent, child);
+        var placed = cable(h, copies.getFirst());
+        h.assertTrue(copies.getLast().getUniqueId().equals(placed.simulatedSubLevel()), "Wrong bearing child");
+        h.assertTrue(copies.getLast().getPlot().getCenterBlock().east().equals(placed.simulatedPlate()), "Wrong plate");
+        h.assertTrue(placed.getBlockPos().west().equals(placed.simulatedAnchor()), "Wrong bearing anchor");
+        h.assertTrue(placed.splits().size() == 1 && placed.splits().getFirst().pos().equals(placed.getBlockPos()),
+                "Split did not follow bearing");
+        h.assertTrue(cable(h, duplicate(h, parent)).simulatedSubLevel() == null, "Dangling bearing");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void virtualControllerReference(GameTestHelper h) {
+        var a = body(h, Blocks.STONE);
+        var b = duplicate(h, a);
+        var level = h.getLevel();
+        var save = new BlueprintSaveSession(level, new Vector3d(), BoundingBox3d.EMPTY);
+        var pos = a.getPlot().getCenterBlock();
+        save.addFrame(new SubLevelSaveFrame(0, a.getUniqueId(), a, new BoundingBox3i(a.getPlot().getBoundingBox()), pos, a.logicalPose()));
+        var place = new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
+        place.mapSubLevel(0, a.getUniqueId(), b, b.getPlot().getCenterBlock());
+        var tag = new CompoundTag();
+        tag.putLong("AviateBearingPos", pos.above().asLong());
+        tag.putUUID("AviateBearingSpace", a.getUniqueId());
+        ContraptionBearingTarget.capture(save, 0, tag);
+        ContraptionBearingTarget.restore(place, tag);
+        h.assertTrue(tag.getUUID("AviateBearingSpace").equals(b.getUniqueId())
+                && tag.getLong("AviateBearingPos") == b.getPlot().getCenterBlock().above().asLong(), "Stale target");
+        h.succeed();
     }
 }

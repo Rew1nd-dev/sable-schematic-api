@@ -58,6 +58,9 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             addModule(nodes, hose, host, 0, hose.exportVirtual(level.registryAccess()));
         }
         if (nodes.isEmpty()) return;
+        nodes.forEach((be, node) -> {
+            if (be instanceof CableEndpointBlockEntity cable) AviateBearings.capture(session, cable, node);
+        });
         var list = new ListTag();
         list.addAll(nodes.values());
         data.put("nodes", list);
@@ -124,5 +127,12 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             VirtualHoseConnectors.pasteSchematic(session.level(), root);
         }
         AviateLinks.restore(session, targets, data);
+        var populated = new HashSet<Integer>();
+        for (var ref : placed.keySet()) populated.add(ref.subLevelId());
+        for (var target : targets.values()) {
+            if (target.resolve(session.level()) instanceof CableEndpointBlockEntity cable) {
+                AviateBearings.restore(session, cable, target.node(), populated);
+            }
+        }
     }
 }

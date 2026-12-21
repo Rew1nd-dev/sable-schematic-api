@@ -3,6 +3,7 @@ package dev.rew1nd.sableschematicapi.compat.create;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintEntityPlaceContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintEntitySaveContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintEntityMapper;
+import dev.rew1nd.sableschematicapi.compat.aviate.ContraptionBearingTarget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -22,6 +23,7 @@ final class CreateContraptionEntityMapper implements SableBlueprintEntityMapper 
         }
 
         final CompoundTag tag = defaultTag.copy();
+        ContraptionBearingTarget.capture(context.session(), context.blueprintSubLevelId(), tag.getCompound(CONTRAPTION));
         final @Nullable BlockPos anchor = readAnchor(tag);
         if (anchor == null) {
             return tag;
@@ -40,11 +42,11 @@ final class CreateContraptionEntityMapper implements SableBlueprintEntityMapper 
     public @Nullable CompoundTag beforeCreateEntity(final BlueprintEntityPlaceContext context, final CompoundTag tag) {
         final @Nullable BlockPos localAnchor = readAnchor(tag);
         final @Nullable BlockPos origin = context.placedBlocksOrigin();
-        if (localAnchor == null || origin == null) {
-            return tag;
-        }
-
         final CompoundTag copy = tag.copy();
+        ContraptionBearingTarget.restore(context.session(), copy.getCompound(CONTRAPTION));
+        if (localAnchor == null || origin == null) {
+            return copy;
+        }
         writeAnchor(copy, new BlockPos(
                 origin.getX() + localAnchor.getX(),
                 origin.getY() + localAnchor.getY(),
