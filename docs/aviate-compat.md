@@ -1,0 +1,26 @@
+# Create: Aviate 0.1.0-beta 适配计划与执行记录
+
+目标是复制能独立工作的结构。蓝图记录构造条件，不持久化约束句柄、运行时实体引用、线网缓存、旧 strand 或已计算的动力和张力。既不移动原件，也不把副本连回原件。不改变蓝图版本。
+
+## 数据归属与阶段
+
+| 批次 | 对象 | 方案与验收 |
+|---|---|---|
+| 0 | 环境 | 隔离 GameTest，验证实际加载的 Aviate、Sable、Simulated、Create 版本和可选依赖边界。 |
+| 1 | VirtualCableSpools、VirtualHoseConnectors | 以真实支撑方块为锚，另存模块偏移、层级、状态、安装和玩家配置。允许模块位于方块 AABB 外；不复制整个 SavedData。验证平移、多层与缺失宿主。 |
+| 2 | 机械线、柔性线、钢琴线、撑杆、普通/小线盘、挂钩、发动机供油和散热管路 | 独立保存端点和边。保留线材、Strung、Slack、两端 Seat，软管双方端口、方向与物品。先创建全部端点，再按端点整批恢复。验证多跳、跨体、多次粘贴、外连裁剪与无残留。 |
+| 3 | cable_bearing、simulated_cable_bearing、WingSplits | 普通轴承迁移已有 ControlledContraption 的目标，不重复 assemble。模拟轴承记录子体、宿主锚点、plate、局部偏移，由 Aviate 重挂虚拟轴承。验证子体指向、副本隔离与运动实体。 |
+| 4 | 机身结构、代理、Spacer、蒙皮、DashPanels 控制/仪表/座位 | 映射 Controller、AirframeProxyCells、SpacerConnections、CoveredSpacers 与配对颜色、CopycatSpacerCovers.Pos。迁移一对多目标、数据源、seat_anchor 及来源基准，防止二次位移。验证跨体及缺失目标。 |
+| 5 | 喷漆、可选 RFE 挂载 | 按实际保存方块收集 Chunk Attachment / GunMounts.Data，通过原生接口放回。验证宿主归属、可选模组缺席和完整回归。 |
+
+## 生命周期和约束
+
+- 保存时用 BlueprintSaveSession 的 frame、blockRef、subLevelRef 建立局部引用。区分世界坐标、plot 存储坐标与局部偏移。复用 BlueprintRefTags；只有两端都属于蓝图才保留连接。
+- 载入时 Mapper 先剥离 sidecar 接管的旧引用。onPlaceAfterBlockEntities 时所有子体已分配，先创建虚拟模块，再导入完整邻接表和轴承关联。restoreSchematicLinks 会替换列表，不可逐边调用。端点缺失时双方共同跳过。
+- 普通 Contraption 由 Create 实体流程生成。onPlaceAfterBlocks 已在实体和世界更新之后，但仍早于 FINALIZE。同步与增量放置共用事件；增量放置须考虑跳过的宿主、材料及中途失败。
+- 只恢复声明式关系。CablePower、WireTension、WireHold、WireStrut、Struts.Lock、VirtualSwivelBearing、VirtualMechanicalBearing 交由 Aviate 自身重建。发动机轴与螺旋桨、发动机控制段、涡桨主从依赖邻接；AirfoilTwin/Plan 使用相对值，频率保留原配置。
+- 参考 AviateSchematics.collectParts/place、AssemblyMoves、SimulatedCableBearingRuntime.swivel 与 Photomancy 的 SwivelBearingBlueprintEvent。不能直接使用 Create 蓝图的单一平移量处理跨体关系。
+
+## 执行记录
+
+- 计划阶段：核对上述源码和两个放置器；工作区已有预制胶卷、物理管理器、版本变动，不纳入本次提交。Aviate 声明的 NeoForge、Sable、Offroad 下限高于仓库默认值，优先走独立测试配置。
