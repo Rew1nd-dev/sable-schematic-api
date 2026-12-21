@@ -102,6 +102,8 @@ libs/copycats.jar
 
 这些 jar 只用于本地编译和运行可选兼容代码。它们不是本项目源码的一部分，也不应被打包进本项目发布 jar。
 
+编译 Aviate 适配还需 `compileOnlyLibs/create_aviate-0.1.0-beta.jar`。默认运行不加载它；独立测试依赖和命令见 [Aviate 适配计划](docs/aviate-compat.md)。
+
 构建：
 
 ```powershell

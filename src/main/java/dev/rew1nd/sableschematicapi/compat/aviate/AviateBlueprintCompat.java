@@ -11,6 +11,7 @@ public final class AviateBlueprintCompat {
 
     public static void register() {
         SableBlueprintEventRegistry.register(new AviateNetworkEvent());
+        SableBlueprintEventRegistry.register(new AviateAttachments());
         var endpoints = new EndpointMapper();
         SableBlueprintMapperRegistry.register(CreateAirframes.CABLE_ENDPOINT_BLOCK_ENTITY.get(), endpoints);
         SableBlueprintMapperRegistry.register(CreateAirframes.HOSE_CONNECTOR_BLOCK_ENTITY.get(), endpoints);

@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import com.cappe.aviate.content.paint.PaintData;
+import com.cappe.aviate.content.paint.Painting;
 import com.cappe.aviate.content.WingSplits;
 import dev.rew1nd.sableschematicapi.api.blueprint.*;
 import com.cappe.aviate.CreateAirframes;
@@ -137,7 +139,8 @@ public final class AviateGameTests {
         var level = h.getLevel();
         var ids = java.util.Arrays.stream(bodies).map(b -> b.getUniqueId()).toList();
         var saved = SableBlueprintExporter.exportSelected(level, Vec3.ZERO, ids);
-        var result = SableBlueprintPlacer.place(level, SableBlueprint.load(saved.save()), new Vec3(0, 150, 0));
+        var target = Vec3.atCenterOf(h.absolutePos(BlockPos.ZERO)).add(0, 20, 0);
+        var result = SableBlueprintPlacer.place(level, SableBlueprint.load(saved.save()), target);
         h.assertTrue(result.diagnostics().isEmpty(), result.diagnostics().diagnostics().toString());
         return ids.stream().map(id -> (ServerSubLevel) SubLevelContainer.getContainer(level)
                 .getSubLevel(result.subLevelUuidMap().get(id))).toList();
@@ -220,6 +223,36 @@ public final class AviateGameTests {
                 && module.getLong("create_aviate_link_from") == panel.asLong()
                 && module.getLong("origin_panel") == panel.asLong() && module.getLong("seat_anchor") == target
                 && module.getLongArray("create_aviate_sources")[0] == target, "Panel target or origin mismatch");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void paintRoundTrip(GameTestHelper h) {
+        var source = body(h, Blocks.STONE);
+        var home = source.getPlot().getCenterBlock();
+        var paint = new PaintData.BlockPaint();
+        paint.set(0, 1, 0xFF1266FF);
+        Painting.put(h.getLevel(), home, paint);
+        var copy = duplicate(h, source);
+        var restored = Painting.paintAt(h.getLevel(), copy.getPlot().getCenterBlock());
+        h.assertTrue(restored != null && paint.save().equals(restored.save()), "Lost paint");
+        restored.set(0, 1, 0);
+        h.assertTrue(Painting.paintAt(h.getLevel(), home).get(0, 1) == 0xFF1266FF, "Shared paint");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void mountConfigurationOnly(GameTestHelper h) {
+        var entry = new CompoundTag();
+        var mounts = new ListTag();
+        var gun = new CompoundTag();
+        gun.putInt("ammo", 100);
+        gun.putFloat("yaw", 22);
+        mounts.add(gun);
+        entry.put("Mounts", mounts);
+        var copy = AviateAttachments.unloadedMounts(entry).getCompound(0);
+        h.assertTrue(copy.getInt("ammo") == 0 && copy.getFloat("yaw") == 22 && gun.getInt("ammo") == 100,
+                "Mount inventory copied or original modified");
         h.succeed();
     }
 }

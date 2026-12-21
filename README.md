@@ -111,7 +111,7 @@ If a compatibility jar is needed only for compilation and currently breaks local
 compileOnlyLibs/<mod-name>.jar
 ```
 
-Jars in `compileOnlyLibs/` are added to `compileOnly` only. They are not added to `localRuntime` and will not be loaded by local NeoForge runs.
+Compiling Aviate compatibility requires `compileOnlyLibs/create_aviate-0.1.0-beta.jar`. By default, jars in this directory are compile-only. The opt-in [Aviate GameTest profile](docs/aviate-compat.md) also loads Aviate at runtime.
 
 Build:
 
