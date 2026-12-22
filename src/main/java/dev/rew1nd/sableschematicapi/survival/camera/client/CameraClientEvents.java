@@ -2,6 +2,7 @@ package dev.rew1nd.sableschematicapi.survival.camera.client;
 
 import dev.rew1nd.sableschematicapi.survival.camera.CameraState;
 import dev.rew1nd.sableschematicapi.tool.SableSchematicApiItems;
+import dev.rew1nd.sableschematicapi.tool.client.input.ToolUiClicks;
 import dev.rew1nd.sableschematicapi.survival.camera.client.ui.CameraUiRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -88,7 +89,9 @@ public final class CameraClientEvents {
     private static void onTick(final ClientTickEvent.Post event) {
         final Minecraft minecraft = Minecraft.getInstance();
         final Player player = minecraft.player;
-        if (player == null || minecraft.screen != null || !holdingCamera(player)) {
+        final boolean active = player != null && minecraft.screen == null && holdingCamera(player);
+        final boolean open = ToolUiClicks.consume(CameraKeyMappings.OPEN_CAMERA::consumeClick, active);
+        if (!active) {
             reset(true);
             CameraBodyOutlineRenderer.update(Set.of(), Set.of());
             return;
@@ -101,7 +104,7 @@ public final class CameraClientEvents {
         } else if (heldUseTicks > 0 || viewfinder) {
             reset(true);
         }
-        while (CameraKeyMappings.OPEN_CAMERA.consumeClick()) {
+        if (open) {
             CameraUiRenderer.open();
         }
         candidates = viewfinder ? CameraViewfinderCandidates.find(player, targetFov) : List.of();

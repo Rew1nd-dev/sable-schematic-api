@@ -5,6 +5,7 @@ import dev.rew1nd.sableschematicapi.tool.SableSchematicApiItems;
 import dev.rew1nd.sableschematicapi.tool.client.input.BlueprintToolInputIntent;
 import dev.rew1nd.sableschematicapi.tool.client.input.BlueprintToolInputResult;
 import dev.rew1nd.sableschematicapi.tool.client.input.BlueprintToolKeyMappings;
+import dev.rew1nd.sableschematicapi.tool.client.input.ToolUiClicks;
 import dev.rew1nd.sableschematicapi.tool.client.session.BlueprintToolClientSession;
 import dev.rew1nd.sableschematicapi.tool.ui.BlueprintToolUiRenderer;
 import net.minecraft.client.Minecraft;
@@ -84,12 +85,12 @@ public final class BlueprintToolClientEvents {
         updatePressGuards(minecraft);
 
         final Player player = minecraft.player;
-        if (player == null || minecraft.screen != null || !holdingBlueprintTool(player)) {
-            return;
-        }
-
-        while (BlueprintToolKeyMappings.OPEN_BLUEPRINT_TOOL.consumeClick()) {
+        final boolean active = player != null && minecraft.screen == null && holdingBlueprintTool(player);
+        if (ToolUiClicks.consume(BlueprintToolKeyMappings.OPEN_BLUEPRINT_TOOL::consumeClick, active)) {
             openUi();
+        }
+        if (!active) {
+            return;
         }
 
         BlueprintToolClientSession.currentMode().renderPreview(player);
