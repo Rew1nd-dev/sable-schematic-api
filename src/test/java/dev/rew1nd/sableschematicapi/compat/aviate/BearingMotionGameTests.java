@@ -6,27 +6,14 @@ import com.cappe.aviate.content.CableEndpointBlockEntity;
 import com.cappe.aviate.content.SimulatedCableBearingRuntime;
 import com.cappe.aviate.content.VirtualCableBearingRuntime;
 import com.cappe.aviate.content.VirtualCableSpools;
-import com.mojang.authlib.GameProfile;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
-import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintExporter;
-import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintPlacer;
-import dev.rew1nd.sableschematicapi.sublevel.RuntimeSubLevelStaticService;
-import dev.rew1nd.sableschematicapi.survival.projector.ProjectorForceLoadTickets;
-import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.rew1nd.sableschematicapi.gametest.BlueprintGameTestFixtures;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.DoubleSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -35,16 +22,20 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.DoubleSupplier;
 
 @GameTestHolder(SableSchematicApi.MODID)
 @PrefixGameTestTemplate(false)
@@ -82,7 +73,7 @@ public final class BearingMotionGameTests {
             var bearing = rig.bearing(source);
             SimulatedCableBearingRuntime.assembleNow(bearing);
             h.assertTrue(bearing.simulatedSubLevel() != null, "Could not assemble simulated rotor");
-            var child = rig.track(bearing.simulatedSubLevel(), false);
+            var child = rig.fixtures.track(bearing.simulatedSubLevel());
             rig.after(4, () -> {
                 var pair = rig.copy(source, child);
                 var parent = pair.getFirst();
@@ -98,19 +89,15 @@ public final class BearingMotionGameTests {
     private static final class Rig {
         private final GameTestHelper h;
         private final ServerLevel level;
-        private final ServerPlayer player;
-        private final List<ServerSubLevel> bodies = new ArrayList<>();
-        private final Vec3 base;
+        private final BlueprintGameTestFixtures fixtures;
         private final Map<Long, Runnable> steps = new HashMap<>();
 
         Rig(GameTestHelper h) {
             this.h = h;
             level = h.getLevel();
-            base = Vec3.atCenterOf(h.absolutePos(BlockPos.ZERO)).add(0, 10, 0);
+            fixtures = new BlueprintGameTestFixtures(h);
             // VirtualCableSpools skips server ticks when no players are present.
-            player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "BearingTest"));
-            player.setPos(base.add(0, 4, 0));
-            level.addNewPlayer(player);
+            fixtures.addPlayer();
             h.onEachTick(() -> {
                 var action = steps.remove(h.getTick());
                 if (action != null) step(action);
@@ -121,34 +108,13 @@ public final class BearingMotionGameTests {
             try {
                 action.run();
             } catch (RuntimeException | AssertionError e) {
-                close();
+                fixtures.close();
                 throw e;
             }
         }
 
         void after(int ticks, Runnable action) {
             steps.put(h.getTick() + ticks, action);
-        }
-
-        void close() {
-            var container = SubLevelContainer.getContainer(level);
-            for (var body : bodies.reversed()) {
-                ProjectorForceLoadTickets.release(container, body, "bearing-test");
-                if (container.getSubLevel(body.getUniqueId()) == body) {
-                    container.removeSubLevel(body, SubLevelRemovalReason.REMOVED);
-                }
-            }
-            level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
-        }
-
-        ServerSubLevel track(UUID id, boolean fixed) {
-            var container = SubLevelContainer.getContainer(level);
-            var body = (ServerSubLevel) container.getSubLevel(id);
-            h.assertTrue(body != null, "Missing test body " + id);
-            bodies.add(body);
-            ProjectorForceLoadTickets.retain(container, body, "bearing-test");
-            if (fixed) h.assertTrue(RuntimeSubLevelStaticService.ensureStatic(body).success(), "Could not lock base");
-            return body;
         }
 
         ServerSubLevel build(Block bearingBlock) {
@@ -161,9 +127,9 @@ public final class BearingMotionGameTests {
                     new BoundingBox3i(-2, 0, 0, 2, 1, 0), BlockPos.ZERO,
                     List.of(Blocks.STONE.defaultBlockState(), Blocks.OAK_STAIRS.defaultBlockState()),
                     blocks, List.of(), List.of(), new CompoundTag(), null);
-            var result = SableBlueprintPlacer.place(level, new SableBlueprint(new Vector3d(),
-                    new BoundingBox3d(-2, 0, 0, 3, 2, 1), List.of(frame), new CompoundTag()), base);
-            var parent = track(result.subLevelUuidMap().get(id), true);
+            var parent = fixtures.place(new SableBlueprint(new Vector3d(),
+                    new BoundingBox3d(-2, 0, 0, 3, 2, 1), List.of(frame), new CompoundTag()));
+            fixtures.fixBase(parent);
             var root = new CompoundTag();
             var entries = new ListTag();
             entries.add(module(parent, bearingBlock, 0));
@@ -195,11 +161,8 @@ public final class BearingMotionGameTests {
             var source = sources[0];
             h.assertTrue(motor(source).connect(bearing(source), CreateAirframes.MECHANICAL_WIRE.get().getDefaultInstance()),
                     "Failed to wire assembled bearing");
-            var ids = java.util.Arrays.stream(sources).map(ServerSubLevel::getUniqueId).toList();
-            var saved = SableBlueprintExporter.exportSelected(level, Vec3.ZERO, ids);
-            var result = SableBlueprintPlacer.place(level, SableBlueprint.load(saved.save()), base.add(0, 7, 0));
-            h.assertTrue(result.diagnostics().isEmpty(), result.diagnostics().diagnostics().toString());
-            var placed = ids.stream().map(id -> track(result.subLevelUuidMap().get(id), id.equals(ids.getFirst()))).toList();
+            var placed = fixtures.copyGroup(sources);
+            fixtures.fixBase(placed.getFirst());
             var end = bearing(placed.getFirst());
             h.assertTrue(end != null && end.links().size() == 1 && end.remote(end.links().getFirst()) == motor(placed.getFirst()),
                     "Copied mechanical wire did not reach its own motor");
@@ -249,7 +212,7 @@ public final class BearingMotionGameTests {
                     });
                 }
                 after(23, () -> {
-                    close();
+                    fixtures.close();
                     h.succeed();
                 });
             });
