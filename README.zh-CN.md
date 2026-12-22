@@ -28,15 +28,17 @@ Sable Photomancy 是一个围绕“用相机捕获建筑、以胶卷保存形态
 必要运行依赖：
 
 - Minecraft `1.21.1`
-- NeoForge `21.1.226+`
+- NeoForge `21.1.228+`
 - Sable `1.1.3+`
-- LDLib2 `2.2.6+`
+- LDLib2 `2.2.17+`
 
 可选兼容依赖：
 
 - Create `6.0.10+`
 - Simulated Project `1.1.3+`
 - Create: Copycats+ `3.0.4+`
+- Create: Aviate `0.1.0-beta+`
+- Drive By Wire `0.2.7+`
 
 只有安装对应可选 mod 时，相关兼容 mapper 和 event 才会注册。
 
@@ -93,22 +95,31 @@ data/example/sable_schematics/ships/frigate.nbt
 - JDK 21。
 - Git。
 - Gradle wrapper 文件已随仓库提供，干净克隆后可直接使用 `./gradlew` 或 `./gradlew.bat`。
-- 下载以下可选兼容测试 jar 到本项目的 `libs/` 目录：
+- Gradle 默认使用 NeoForge `21.1.248`、Sable `2.0.6` 和 Create `6.0.10-280`。将以下 jar 放进 `libs/`，每个模组只保留一个版本。Aeronautics 使用包含 Simulated 和 Offroad 的整合包，按下方文件名重命名。
 
 ```text
-libs/create-aeronautics-1.1.3.jar
+libs/create-aeronautics-1.3.3.jar
+libs/create_aviate-0.1.0-beta.jar
+libs/createdieselgenerators-1.21.1-1.3.15.jar
+libs/dashpanels-2.1+neoforge1.21.1.jar
+libs/struts-1.3.1.jar
 libs/copycats.jar
+libs/drivebywire-0.2.7.jar
 ```
 
-这些 jar 只用于本地编译和运行可选兼容代码。它们不是本项目源码的一部分，也不应被打包进本项目发布 jar。
+`libs/` 根目录的 jar 同时用于编译和本地 `runClient`、`runServer`、`runGameTestServer`。只参与编译的兼容依赖放在 `compileOnlyLibs/`。两个目录中的 jar 均不打入发布包，玩家无需安装 Aviate 就能使用 Photomancy。
 
-编译 Aviate 适配还需 `compileOnlyLibs/create_aviate-0.1.0-beta.jar`。默认运行不加载它；独立测试依赖和命令见 [Aviate 适配计划](docs/aviate-compat.md)。
-
-构建：
+## 测试和构建
 
 ```powershell
+./gradlew.bat test
+./gradlew.bat runGameTestServer
 ./gradlew.bat build
 ```
+
+`test` 运行 JUnit。`runGameTestServer` 在 `build/gametest/` 中运行 Minecraft 集成测试。`build` 包含 JUnit，不启动游戏。无需额外测试开关或依赖版本参数。
+
+两类测试都放在 `src/test/java`。JUnit 使用 `*Test.java`，GameTest 使用 `*GameTests.java`，共享的游戏测试辅助类放在 `gametest` 包。详见 [Aviate 测试记录](docs/aviate-compat.md)。
 
 生成 Javadoc：
 

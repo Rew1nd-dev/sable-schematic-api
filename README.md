@@ -29,15 +29,16 @@ The public API is still evolving and does not promise long-term binary stability
 Required runtime dependencies:
 
 - Minecraft `1.21.1`
-- NeoForge `21.1.226+`
+- NeoForge `21.1.228+`
 - Sable `1.1.3+`
-- LDLib2 `2.2.6+`
+- LDLib2 `2.2.17+`
 
 Optional compatibility dependencies:
 
 - Create `6.0.10+`
 - Simulated Project `1.1.3+`
 - Create: Copycats+ `3.0.4+`
+- Create: Aviate `0.1.0-beta+`
 - Drive By Wire `0.2.7+`
 
 Compatibility mappers and events are only registered when the corresponding optional mod is loaded.
@@ -95,29 +96,31 @@ After enabling the pack or running `/reload`, obtain a film using an OP command:
 - JDK 21.
 - Git.
 - The Gradle wrapper is included, so clean clones can use `./gradlew` or `./gradlew.bat`.
-- Download the following optional compatibility test jars into this project's `libs/` directory:
+- For development, use NeoForge `21.1.248`, Sable `2.0.6` and Create `6.0.10-280` as configured in Gradle. Put the following jars in `libs/` (rename the Aeronautics bundle as shown; it includes Simulated and Offroad). Keep only one version of each mod there.
 
 ```text
-libs/create-aeronautics-1.1.3.jar
+libs/create-aeronautics-1.3.3.jar
+libs/create_aviate-0.1.0-beta.jar
+libs/createdieselgenerators-1.21.1-1.3.15.jar
+libs/dashpanels-2.1+neoforge1.21.1.jar
+libs/struts-1.3.1.jar
 libs/copycats.jar
 libs/drivebywire-0.2.7.jar
 ```
 
-These jars are only used for local compilation and development runs of optional compatibility code. They are not part of this project's source code and should not be bundled into this project's release jar.
+Top-level jars in `libs/` are available when compiling and running `runClient`, `runServer` and `runGameTestServer`. Keep compile-only integrations in `compileOnlyLibs/`. Neither directory is bundled in the release. Players do not need Aviate to use Photomancy.
 
-If a compatibility jar is needed only for compilation and currently breaks local `runClient`, place it under `compileOnlyLibs/` instead:
-
-```text
-compileOnlyLibs/<mod-name>.jar
-```
-
-Compiling Aviate compatibility requires `compileOnlyLibs/create_aviate-0.1.0-beta.jar`. By default, jars in this directory are compile-only. The opt-in [Aviate GameTest profile](docs/aviate-compat.md) also loads Aviate at runtime.
-
-Build:
+## Tests and Build
 
 ```powershell
+./gradlew.bat test
+./gradlew.bat runGameTestServer
 ./gradlew.bat build
 ```
+
+`test` runs JUnit. `runGameTestServer` runs the Minecraft integration suite in `build/gametest/`. `build` includes JUnit but does not start Minecraft. No test profile or dependency overrides are needed.
+
+Place both suites in `src/test/java`. Use `*Test.java` for JUnit and `*GameTests.java` for GameTest. Shared Minecraft helpers belong in the `gametest` package. See the [Aviate test notes](docs/aviate-compat.md).
 
 Generate Javadocs:
 

@@ -21,21 +21,27 @@
 - 只恢复声明式关系。CablePower、WireTension、WireHold、WireStrut、Struts.Lock、VirtualSwivelBearing、VirtualMechanicalBearing 交由 Aviate 自身重建。发动机轴与螺旋桨、发动机控制段、涡桨主从依赖邻接；AirfoilTwin/Plan 使用相对值，频率保留原配置。
 - 参考 AviateSchematics.collectParts/place、AssemblyMoves、SimulatedCableBearingRuntime.swivel 与 Photomancy 的 SwivelBearingBlueprintEvent。不能直接使用 Create 蓝图的单一平移量处理跨体关系。
 
+## 当前运行方式
+
+按 [开发依赖清单](../README.zh-CN.md#构建前置条件) 准备 `libs/`，执行 `./gradlew.bat runGameTestServer`。Aviate 与前置默认参加本地运行。日志在 `build/gametest/logs/latest.log`，无需额外参数。早期独立测试配置已移除。
+
+测试统一放在 `src/test/java/dev/rew1nd/sableschematicapi/`：
+
+- `compat/aviate/`：AviateGameTests、BearingMotionGameTests。
+- `compat/create/`：CreateLinkGameTests、CreateMaterialGameTests。CreateLinkMapperTest 仍由 JUnit 运行。
+- `gametest/BlueprintGameTestFixtures.java`：同步测试用 try-with-resources 管理实例。跨 tick 测试在结束或断言失败时关闭实例。涉及物理子体的用例应使用独立 batch。
+
 ## 执行记录
 
 - 计划阶段：核对上述源码和两个放置器；工作区已有预制胶卷、物理管理器、版本变动，不纳入本次提交。Aviate 声明的 NeoForge、Sable、Offroad 下限高于仓库默认值，优先走独立测试配置。
-- 阶段 0：独立 build/aviate-gametest 启动成功，1/1 GameTest 通过。修复首次构建枚举嵌套 jar 时机，兼容 Sable 新旧 ticket 读取接口。当前仓库默认版本不变。测试命令（PowerShell）：
-```powershell
-.\gradlew.bat runGameTestServer -PaviateTests '-Pneo_version=21.1.248' '-Psable_version=2.0.6'  --console=plain
-```
-除仓库原有依赖，compileOnlyLibs 需要 create_aviate-0.1.0-beta.jar；测试另需 libs/aviate-test 下放置 create-aeronautics-bundled-1.21.1-1.3.3.jar、struts 1.3.1、dashpanels 2.1、createdieselgenerators 1.3.15。仅测试模式启用该目录并替换旧 Aeronautics，不提交第三方 jar。
+- 阶段 0：最初使用独立测试配置启动，1/1 GameTest 通过。修复首次构建枚举嵌套 jar 时机，兼容 Sable 新旧 ticket 读取接口。后续统一到默认开发环境。
 - 阶段 1：2/2 GameTest 通过。真实 Sable 单方块子体上的虚拟挂钩在 AABB 外，经 exportSelected、NBT 和同步放置后保留安装角度。使用原生 pasteSchematic；只保存宿主存在的模块。
 - 阶段 2：4/4 GameTest 通过。跨体真实线盘、三体 Hose Hook 双端口级联、方向和外连清理通过。单份边记录端口/层级，按端点提交完整列表；其它材质走同一序列化路径，未对每种张力和供油行为作实机断言。
 - 阶段 3：6/6 GameTest 通过。模拟轴承测试使用实际端点和构造出的子体关系，检查父锚点、AABB 外 plate、分割位置、未复制子体；普通轴承覆盖引用往返。未验证转动中的实体和长期物理驱动。Create ControllerRelative 保留相对值。
 - 阶段 4：7/7 GameTest 通过。真实 plot 上构造机身、蒙皮和面板标签，验证跨体目标映射、外连删除与配对颜色不串位。未覆盖面板实际通电交互。
 - 阶段 5：初次回归在 Sable 卸载序列化时空指针，取消测试副本固定远端坐标、改为测试区内放置后 9/9 GameTest 通过。真实喷漆像素独立；RFE 缺席，仅验证挂载配置清理，不声称已验证装有 RFE 的实际挂载。挂载只保留配置，弹药不复制。
 - 补充回归：Sable 卸载异常再次出现，排除仅调整坐标即可解决的假设；测试改为 finally 清理子体。同一 tick 内连续清理/分配时曾出现 empty plot bounds，改为每例独立 batch 后连续两次 11/11 GameTest 通过。这是测试隔离，不是对 Sable 卸载问题的修复。验证叠放线盘分层、跳过宿主、直列发动机和散热器端口连续复制两次、原件隔离，以及原生 tick 后 swivel 的子体 ID。发动机入口按原生方式装配，测试检查端口拓扑，不测流量。
-- 默认版本（NeoForge 21.1.228、Sable 2.0.0、Aeronautics 1.3.0）离线 build 通过，41/41 JUnit 通过，发布 jar 未包含测试类或第三方 jar。默认运行无需安装 Aviate。
+- 当时的默认版本（NeoForge 21.1.228、Sable 2.0.0、Aeronautics 1.3.0）离线 build 通过，41/41 JUnit 通过，发布 jar 未包含测试类或第三方 jar。发布包运行无需安装 Aviate。
 
 ## 轴承运动回归
 
@@ -52,3 +58,4 @@
 - 阶段 1：默认环境切换到 NeoForge 21.1.248、Sable 2.0.6 和 Aeronautics 套件 1.3.3。Aviate 及必需前置随 libs 加载，不提交 jar；发布元数据仍以 NeoForge 21.1.228 为下限，Aviate 可选。保留旧测试开关仅用于加载测试类，未覆盖依赖版本，服务器启动及 17/17 GameTest 通过。
 - 阶段 2：取消临时开关，迁入 src/test/java。按文件名和 gametest 辅助包划分源码集，只有 GameTest 服务器组合加载 main 和 gameTest。无额外属性执行 test runGameTestServer，46/46 JUnit、17/17 GameTest 通过；JUnit 使用控制台日志，原有 logs 文件哈希未变。
 - 阶段 3：Create 仪表和显示链接迁至 CreateLinkGameTests。提取按用例管理的 BlueprintGameTestFixtures，共享子体创建、NBT 往返、UUID 映射、加载票、静态锁定和 FakePlayer 生命周期；保留 Aviate 专用装配与采样。17/17 GameTest 通过，包含普通及模拟轴承持续转动与原件隔离。
+- 阶段 4：同步中英文 README，移除过期命令。默认 build、prepareClientRun、prepareServerRun 成功，检查发布 jar 与 sources jar 均未包含测试、JUnit 日志配置或第三方 jar。实际启动验证使用 GameTest 服务器，未单独进入客户端或普通服务端。
