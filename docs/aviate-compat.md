@@ -50,3 +50,4 @@
 ## 开发环境与测试整理
 
 - 阶段 1：默认环境切换到 NeoForge 21.1.248、Sable 2.0.6 和 Aeronautics 套件 1.3.3。Aviate 及必需前置随 libs 加载，不提交 jar；发布元数据仍以 NeoForge 21.1.228 为下限，Aviate 可选。保留旧测试开关仅用于加载测试类，未覆盖依赖版本，服务器启动及 17/17 GameTest 通过。
+- 阶段 2：取消临时开关，迁入 src/test/java。按文件名和 gametest 辅助包划分源码集，只有 GameTest 服务器组合加载 main 和 gameTest。无额外属性执行 test runGameTestServer，46/46 JUnit、17/17 GameTest 通过；JUnit 使用控制台日志，原有 logs 文件哈希未变。

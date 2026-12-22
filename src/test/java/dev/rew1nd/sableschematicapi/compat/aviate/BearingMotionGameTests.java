@@ -48,7 +48,7 @@ import org.joml.Vector3d;
 
 @GameTestHolder(SableSchematicApi.MODID)
 @PrefixGameTestTemplate(false)
-public final class BearingMotionTests {
+public final class BearingMotionGameTests {
     @GameTest(batch = "mechanicalMotion", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void mechanicalMotion(GameTestHelper h) {
         var rig = new Rig(h);

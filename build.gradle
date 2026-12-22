@@ -18,10 +18,6 @@ version = mod_version
 group = mod_group_id
 
 def libsDir = layout.projectDirectory.dir("libs")
-def aviateTests = providers.gradleProperty("aviateTests").isPresent()
-if (aviateTests) {
-    sourceSets.main.java.srcDir("src/aviateTest/java")
-}
 def localLibJars = fileTree(libsDir.asFile) {
     include "*.jar"
 }
@@ -163,6 +159,15 @@ java {
     withSourcesJar()
 }
 
+// Keep the two test suites together on disk, but never load JUnit classes in Minecraft.
+def gameTestPatterns = ['**/*GameTests.java', '**/gametest/**']
+sourceSets.test.java.exclude(gameTestPatterns)
+sourceSets.create('gameTest') {
+    java.setSrcDirs(['src/test/java'])
+    java.include(gameTestPatterns)
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
+
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
@@ -174,6 +179,16 @@ neoForge {
 
     // This line is optional. Access Transformers are automatically detected
     // accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+        "${mod_id}_gametest" {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.gameTest)
+        }
+    }
 
     // Default run configurations.
     // These can be tweaked, removed, or duplicated as needed.
@@ -195,8 +210,9 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = project.file('build/aviate-gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', aviateTests ? 'minecraft' : project.mod_id
+            gameDirectory = project.file('build/gametest')
+            // Existing tests use Minecraft's empty bastion template.
+            systemProperty 'neoforge.enabledGameTestNamespaces', "minecraft,${project.mod_id}"
         }
 
         data {
@@ -211,6 +227,8 @@ neoForge {
 
         // applies to all the run configs above
         configureEach {
+            def binding = name == 'gameTestServer' ? "${project.mod_id}_gametest" : project.mod_id
+            loadedMods = [project.neoForge.mods.getByName(binding)]
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
             // "SCAN": For mods scan.
@@ -225,14 +243,6 @@ neoForge {
         }
     }
 
-    mods {
-        // define mod <-> source bindings
-        // these are used to tell the game which sources are for which mod
-        // multi mod projects should define one per mod
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.

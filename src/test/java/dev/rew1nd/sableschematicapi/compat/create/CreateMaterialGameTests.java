@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @GameTestHolder(SableSchematicApi.MODID)
 @PrefixGameTestTemplate(false)
-public final class CreateMaterialTests {
+public final class CreateMaterialGameTests {
     @GameTest(batch = "createMaterials", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void createMaterials(GameTestHelper helper) {
         var context = new BlueprintBlockCostContext(helper.getLevel(), Vec3.ZERO);
