@@ -7,6 +7,7 @@ import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildTickBud
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintSummary;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostLine;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostSeverity;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
 import dev.rew1nd.sableschematicapi.compat.create.CreateBlueprintCompat;
 import net.minecraft.core.BlockPos;
@@ -295,7 +296,10 @@ public class BlueprintCannonBlockEntity extends BlockEntity implements Clearable
 
         final CostQuote quote = SableBlueprintIncrementalPlacer.estimateRemainingCost(
                 (ServerLevel) this.level, blueprint.get(), this.progress);
-        this.estimatedBudget = this.budgetLinesFor((ServerLevel) this.level, quote);
+        if (!this.acceptEstimate((ServerLevel) this.level, quote)) {
+            this.markDirtyAndSync();
+            return;
+        }
         if (!CreateBlueprintCompat.writeBudgetToClipboard(clipboard, this.estimatedBudget)) {
             this.updateLastResult(this.lastStatus, "Failed to write Create clipboard.", this.lastMissing, this.lastAffectedBlocks);
             this.markDirtyAndSync();
@@ -395,8 +399,18 @@ public class BlueprintCannonBlockEntity extends BlockEntity implements Clearable
 
         final CostQuote quote = SableBlueprintIncrementalPlacer.estimateRemainingCost(
                 (ServerLevel) this.level, blueprint.get(), this.progress);
-        this.estimatedBudget = this.budgetLinesFor((ServerLevel) this.level, quote);
+        this.acceptEstimate((ServerLevel) this.level, quote);
         this.markDirtyAndSync();
+    }
+
+    private boolean acceptEstimate(final ServerLevel level, final CostQuote quote) {
+        if (quote.severity() == CostSeverity.DENY) {
+            this.estimatedBudget = List.of();
+            this.updateLastResult(BlueprintBuildStatus.FAILED, "A blueprint cost rule denied the estimate.", "", 0);
+            return false;
+        }
+        this.estimatedBudget = this.budgetLinesFor(level, quote);
+        return true;
     }
 
     private List<BudgetLine> budgetLinesFor(final ServerLevel level, final CostQuote quote) {

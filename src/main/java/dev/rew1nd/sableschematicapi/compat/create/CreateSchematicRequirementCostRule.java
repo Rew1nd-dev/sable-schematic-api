@@ -44,13 +44,19 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
 
         final ItemRequirement base = ItemRequirement.of(payload.state(), null);
         final ItemRequirement full = ItemRequirement.of(payload.state(), blockEntity);
+        if (base.isInvalid() || full.isInvalid()) {
+            return CostQuote.denied(CostTiming.COMMIT);
+        }
         return quote(difference(full, base), CostTiming.COMMIT, NBT_LOAD_ID);
     }
 
     private static CostQuote quote(final ItemRequirement requirement,
                                    final CostTiming timing,
                                    final ResourceLocation id) {
-        if (requirement.isEmpty() || requirement.isInvalid()) {
+        if (requirement.isInvalid()) {
+            return CostQuote.denied(timing);
+        }
+        if (requirement.isEmpty()) {
             return CostQuote.empty(timing);
         }
 
@@ -92,7 +98,7 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
     private static List<MutableRequirement> difference(final ItemRequirement full,
                                                        final ItemRequirement base) {
         final List<MutableRequirement> remaining = mutable(full);
-        if (remaining.isEmpty() || base.isEmpty() || base.isInvalid()) {
+        if (remaining.isEmpty() || base.isEmpty()) {
             return remaining;
         }
 
@@ -117,7 +123,7 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
     }
 
     private static List<MutableRequirement> mutable(final ItemRequirement requirement) {
-        if (requirement.isEmpty() || requirement.isInvalid()) {
+        if (requirement.isEmpty()) {
             return List.of();
         }
 

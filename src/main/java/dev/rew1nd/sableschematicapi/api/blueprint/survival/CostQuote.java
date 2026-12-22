@@ -20,6 +20,10 @@ public record CostQuote(List<CostLine> lines, CostTiming timing, CostSeverity se
         return new CostQuote(List.of(), timing, CostSeverity.NORMAL);
     }
 
+    public static CostQuote denied(final CostTiming timing) {
+        return new CostQuote(List.of(), timing, CostSeverity.DENY);
+    }
+
     public static CostQuote of(final CostLine line, final CostTiming timing) {
         return new CostQuote(List.of(line), timing, CostSeverity.NORMAL);
     }
@@ -36,16 +40,18 @@ public record CostQuote(List<CostLine> lines, CostTiming timing, CostSeverity se
     }
 
     public CostQuote merge(final CostQuote other) {
+        // A rejection can have no material lines, including inside a contraption batch.
+        final CostSeverity combined = max(this.severity, other.severity);
         if (other.isEmpty()) {
-            return this;
+            return combined == this.severity ? this : new CostQuote(this.lines, this.timing, combined);
         }
         if (this.isEmpty()) {
-            return other;
+            return combined == other.severity ? other : new CostQuote(other.lines, other.timing, combined);
         }
 
         final List<CostLine> merged = new ArrayList<>(this.lines);
         merged.addAll(other.lines);
-        return new CostQuote(merged, this.timing, max(this.severity, other.severity));
+        return new CostQuote(merged, this.timing, combined);
     }
 
     /**

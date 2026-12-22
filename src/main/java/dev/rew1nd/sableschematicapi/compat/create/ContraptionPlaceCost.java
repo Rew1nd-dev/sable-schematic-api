@@ -1,11 +1,17 @@
 package dev.rew1nd.sableschematicapi.compat.create;
 
+import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBlockCostContext;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPayload;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecision;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostSeverity;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostTiming;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.BlueprintPostProcessCostContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.BlueprintIncrementalPostProcessCostStrategy;
 import dev.rew1nd.sableschematicapi.survival.BlueprintBlockCostRules;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -103,12 +109,28 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
                 if (stateId < 0 || stateId >= this.palette.length) {
                     throw new IllegalStateException("Contraption block references invalid palette state " + stateId);
                 }
-                total = total.merge(
-                        BlueprintBlockCostRules.quotePlacementForState(this.palette[stateId], this.context)
-                                .withTiming(CostTiming.COMMIT));
+                total = total.merge(quoteBlock(this.palette[stateId], entry).withTiming(CostTiming.COMMIT));
                 work++;
+                if (total.severity() == CostSeverity.DENY) {
+                    this.index = this.blocks.size();
+                    break;
+                }
             }
             return new Step(total, work, this.index >= this.blocks.size());
+        }
+
+        private CostQuote quoteBlock(final BlockState state, final CompoundTag entry) {
+            if (!state.hasBlockEntity() || !entry.contains("Data", Tag.TAG_COMPOUND)) {
+                return BlueprintBlockCostRules.quotePlacementForState(state, this.context);
+            }
+            // The entity restores the saved Data, not the client-only UpdateTag.
+            final CompoundTag data = entry.getCompound("Data");
+            final var payload = new BlueprintBuildBlockPayload(
+                    new BlueprintBlockRef(-1, BlockPos.of(entry.getLong("Pos"))), null, null, state, data,
+                    new BlueprintNbtLoadDecision(BlueprintNbtLoadMode.FULL, data));
+            final CostQuote base = BlueprintBlockCostRules.quotePlacement(payload, this.context);
+            return base.severity() == CostSeverity.DENY ? base
+                    : base.merge(BlueprintBlockCostRules.quoteNbtLoad(payload, this.context));
         }
     }
 

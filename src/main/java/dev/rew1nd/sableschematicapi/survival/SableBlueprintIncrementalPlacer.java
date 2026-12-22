@@ -19,6 +19,7 @@ import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecis
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.ConsumeResult;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostSeverity;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostTiming;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.AdmissionResult;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.BlueprintPostProcessAdmissionContext;
@@ -165,6 +166,9 @@ public final class SableBlueprintIncrementalPlacer {
                     }
                 }
 
+                if (commitQuote.severity() == CostSeverity.DENY) {
+                    throw new IllegalStateException("A blueprint cost rule denied the commit.");
+                }
                 if (!progress.commitCostConsumed()) {
                     if (!materialBudget.canAfford(commitQuote)) {
                         return BlueprintBuildStepResult.waitingForMaterials(commitQuote);
@@ -421,6 +425,9 @@ public final class SableBlueprintIncrementalPlacer {
                 }
 
                 final CostQuote quote = BlueprintBlockCostRules.quotePlacement(payload, new BlueprintBlockCostContext(level, placementPlan.originVec3()));
+                if (quote.severity() == CostSeverity.DENY) {
+                    throw new IllegalStateException("A blueprint cost rule denied " + payload.state() + ".");
+                }
                 if (!materialBudget.canAfford(quote)) {
                     return new BlockPhaseOutcome(BlueprintBuildStepResult.waitingForMaterials(quote), affected);
                 }

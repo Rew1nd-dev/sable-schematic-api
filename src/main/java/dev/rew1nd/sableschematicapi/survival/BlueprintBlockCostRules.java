@@ -38,10 +38,16 @@ public final class BlueprintBlockCostRules {
     private static final Map<Block, RuleEntry> BLOCK_CACHE = new Object2ObjectOpenHashMap<>();
     private static final Map<BlockState, RuleEntry> STATE_CACHE = new Object2ObjectOpenHashMap<>();
     private static final BlueprintBlockCostRule DEFAULT_RULE = new DefaultBlockItemCostRule();
+    private static volatile BlueprintBlockCostRule fallback = DEFAULT_RULE;
     private static volatile List<RuleEntry> rules = List.of();
     private static long nextOrder;
 
     private BlueprintBlockCostRules() {
+    }
+
+    /** Used only when no explicit rule matches, regardless of its priority or registration order. */
+    public static void registerFallback(final BlueprintBlockCostRule rule) {
+        fallback = Objects.requireNonNull(rule, "rule");
     }
 
     public static void register(final Block block, final BlueprintBlockCostRule rule) {
@@ -105,7 +111,7 @@ public final class BlueprintBlockCostRules {
                                            final BlueprintBlockCostContext context) {
         final RuleEntry entry = selectRule(payload);
         if (entry == null) {
-            return DEFAULT_RULE.quotePlacement(payload, context);
+            return fallback.quotePlacement(payload, context);
         }
         return entry.rule().quotePlacement(payload, context);
     }
@@ -114,11 +120,12 @@ public final class BlueprintBlockCostRules {
                                          final BlueprintBlockCostContext context) {
         final RuleEntry entry = selectRule(payload);
         if (entry == null) {
-            return DEFAULT_RULE.quoteNbtLoad(payload, context);
+            return fallback.quoteNbtLoad(payload, context);
         }
         return entry.rule().quoteNbtLoad(payload, context);
     }
 
+    /** Explicit opt-in to the plain block item, even when a mod supplies the fallback. */
     public static CostQuote quoteDefaultPlacement(final BlueprintBuildBlockPayload payload,
                                                   final BlueprintBlockCostContext context) {
         return DEFAULT_RULE.quotePlacement(payload, context);
