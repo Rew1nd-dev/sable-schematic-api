@@ -24,18 +24,12 @@ if (aviateTests) {
 }
 def localLibJars = fileTree(libsDir.asFile) {
     include "*.jar"
-    if (aviateTests) {
-        exclude "create-aeronautics-*.jar"
-        include "aviate-test/*.jar"
-    }
 }
 def compileOnlyLibsDir = layout.projectDirectory.dir("compileOnlyLibs")
 def compileOnlyLibJars = fileTree(compileOnlyLibsDir.asFile) {
     include "*.jar"
 }
-def createAeronauticsBundledJar = aviateTests ? fileTree("libs/aviate-test").matching {
-    include "create-aeronautics-*.jar"
-}.singleFile : libsDir.file("create-aeronautics-${project.create_aeronautics_version}.jar").asFile
+def createAeronauticsBundledJar = libsDir.file("create-aeronautics-${project.create_aeronautics_version}.jar").asFile
 def extractedCreateAeronauticsDir = layout.buildDirectory.dir("compat/${createAeronauticsBundledJar.name.replace(".jar", "")}")
 def extractCreateAeronauticsModules = tasks.register("extractCreateAeronauticsModules", Copy) {
     group = "compatibility"
@@ -288,9 +282,6 @@ dependencies {
 
     // Jars copied into compileOnlyLibs/ are visible to compilation only and are not loaded by runClient.
     compileOnly compileOnlyLibJars
-    if (aviateTests) {
-        localRuntime fileTree('compileOnlyLibs') { include 'create_aviate-*.jar' }
-    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
@@ -309,7 +300,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,

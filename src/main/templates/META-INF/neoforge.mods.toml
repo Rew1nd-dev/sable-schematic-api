@@ -71,7 +71,7 @@ config="${mod_id}.mixins.json"
     # Optional field describing why the dependency is required or why it is incompatible
     # reason="..."
     # The version range of the dependency
-    versionRange="[${neo_version},)" #mandatory
+    versionRange="${neo_version_range}" #mandatory
     # An ordering relationship for the dependency.
     # BEFORE - This mod is loaded BEFORE the dependency
     # AFTER - This mod is loaded AFTER the dependency
@@ -117,6 +117,14 @@ config="${mod_id}.mixins.json"
     type="optional"
     reason="Simulated Project is a compatibility target for blueprint mapper experiments."
     versionRange="${simulated_project_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create_aviate"
+    type="optional"
+    reason="Aviate blueprint compatibility is enabled when Aviate is installed."
+    versionRange="[0.1.0-beta,)"
     ordering="AFTER"
     side="BOTH"
 
