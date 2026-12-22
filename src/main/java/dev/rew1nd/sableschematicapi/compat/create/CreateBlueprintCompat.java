@@ -4,6 +4,8 @@ import com.simibubi.create.AllEntityTypes;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.Create;
+import com.simibubi.create.api.schematic.requirement.SchematicRequirementRegistries;
+import com.simibubi.create.api.schematic.requirement.SpecialBlockItemRequirement;
 import com.simibubi.create.content.equipment.clipboard.ClipboardContent;
 import com.simibubi.create.content.schematics.cannon.MaterialChecklist;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
@@ -55,6 +57,16 @@ public final class CreateBlueprintCompat {
                 createCostRule.id(),
                 500,
                 payload -> Create.ID.equals(BuiltInRegistries.BLOCK.getKey(payload.state().getBlock()).getNamespace()),
+                createCostRule,
+                BlueprintBlockCostRuleCacheMode.BLOCK
+        );
+        // Addons can implement Create's schematic contract outside the Create namespace.
+        // Keep explicit blueprint rules (including default-priority registrations) in front.
+        BlueprintBlockCostRules.registerForState(
+                SableSchematicApi.id("create_addon_schematic_requirement"),
+                BlueprintBlockCostRules.DEFAULT_PRIORITY - 1,
+                state -> state.getBlock() instanceof SpecialBlockItemRequirement
+                        || SchematicRequirementRegistries.BLOCKS.get(state.getBlock()) != null,
                 createCostRule,
                 BlueprintBlockCostRuleCacheMode.BLOCK
         );

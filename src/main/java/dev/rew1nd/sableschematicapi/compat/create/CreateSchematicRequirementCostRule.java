@@ -1,5 +1,6 @@
 package dev.rew1nd.sableschematicapi.compat.create;
 
+import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.simibubi.create.content.schematics.requirement.ItemRequirement;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBlockCostContext;
@@ -77,7 +78,11 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
             return CostQuote.empty(timing);
         }
 
-        final ItemStack stack = required.copy();
+        // Filter settings are restored from the block entity. Charge a blank filter
+        // of the same kind without erasing components from other material requests.
+        final ItemStack stack = required.getItem() instanceof FilterItem
+                ? new ItemStack(required.getItem(), required.getCount())
+                : required.copy();
         if (stack.getCount() < 1) {
             stack.setCount(1);
         }
