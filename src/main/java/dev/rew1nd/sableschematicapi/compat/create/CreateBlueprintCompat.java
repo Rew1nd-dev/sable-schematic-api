@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi.compat.create;
 
 import com.simibubi.create.AllEntityTypes;
+import com.simibubi.create.AllBlockEntityTypes;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.Create;
@@ -19,6 +20,7 @@ import dev.rew1nd.sableschematicapi.survival.BudgetLine;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,6 +45,17 @@ public final class CreateBlueprintCompat {
         SableBlueprintMapperRegistry.register(AllEntityTypes.CARRIAGE_CONTRAPTION.get(), mapper);
         SableBlueprintMapperRegistry.register(AllEntityTypes.SUPER_GLUE.get(), new CreateSuperGlueEntityMapper());
         SableBlueprintEventRegistry.register(new CreateSuperGlueBlueprintEvent());
+
+        final var links = new CreateLinkMapper();
+        SableBlueprintMapperRegistry.register(AllBlockEntityTypes.DISPLAY_LINK.get(), links);
+        SableBlueprintMapperRegistry.register(AllBlockEntityTypes.FACTORY_PANEL.get(), links);
+        SableBlueprintMapperRegistry.register(AllBlockEntityTypes.REDSTONE_LINK.get(), links);
+        for (String name : List.of("integer_selector", "display_collector", "linked_control",
+                "linked_lever", "redstone_port", "rose_quartz_port")) {
+            BuiltInRegistries.BLOCK_ENTITY_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath("extra_gauges", name))
+                    .filter(type -> SableBlueprintMapperRegistry.get(type) == null)
+                    .ifPresent(type -> SableBlueprintMapperRegistry.register(type, links));
+        }
 
         // Typed post-process operations for survival material costs
         BlueprintPostProcessRegistry.registerParser(

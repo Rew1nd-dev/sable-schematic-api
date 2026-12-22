@@ -1,5 +1,10 @@
 package dev.rew1nd.sableschematicapi.compat.aviate;
 
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock.PanelSlot;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
+import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -111,6 +116,47 @@ public final class AviateGameTests {
         var body = (ServerSubLevel) SubLevelContainer.getContainer(level).getSubLevel(result.subLevelUuidMap().get(source));
         fixtures.add(body);
         return body;
+    }
+
+    @GameTest(batch = "createLinks", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void createLinks(GameTestHelper h) {
+        try {
+            var level = h.getLevel();
+            var a = body(h, AllBlocks.FACTORY_GAUGE.get());
+            var b = body(h, AllBlocks.FACTORY_GAUGE.get());
+            var link = body(h, AllBlocks.DISPLAY_LINK.get());
+            var first = (FactoryPanelBlockEntity) level.getBlockEntity(a.getPlot().getCenterBlock());
+            var second = (FactoryPanelBlockEntity) level.getBlockEntity(b.getPlot().getCenterBlock());
+            var display = (DisplayLinkBlockEntity) level.getBlockEntity(link.getPlot().getCenterBlock());
+            var network = UUID.randomUUID();
+            first.addPanel(PanelSlot.TOP_LEFT, network);
+            second.addPanel(PanelSlot.BOTTOM_RIGHT, network);
+            var output = first.panels.get(PanelSlot.TOP_LEFT);
+            var input = second.panels.get(PanelSlot.BOTTOM_RIGHT);
+            input.addConnection(output.getPanelPosition());
+            input.targetedBy.get(output.getPanelPosition()).amount = 7;
+            input.addConnection(new FactoryPanelPosition(display.getBlockPos(), PanelSlot.TOP_LEFT));
+            display.target(first.getBlockPos());
+            // Reorder the plots so the old offset cannot be reused.
+            var copies = copyGroup(h, link, b, a);
+            var copyDisplay = (DisplayLinkBlockEntity) level.getBlockEntity(copies.get(0).getPlot().getCenterBlock());
+            var copyInput = ((FactoryPanelBlockEntity) level.getBlockEntity(copies.get(1).getPlot().getCenterBlock()))
+                    .panels.get(PanelSlot.BOTTOM_RIGHT);
+            var copyOutput = ((FactoryPanelBlockEntity) level.getBlockEntity(copies.get(2).getPlot().getCenterBlock()))
+                    .panels.get(PanelSlot.TOP_LEFT);
+            h.assertTrue(copyDisplay.getTargetPosition().equals(copyOutput.getPanelPosition().pos()), "Display target");
+            h.assertTrue(copyDisplay.getSourcePosition().equals(copyInput.getPanelPosition().pos()), "LinkedGauges");
+            h.assertTrue(copyInput.targetedByLinks.containsKey(copyDisplay.getBlockPos()), "TargetedByLinks");
+            h.assertTrue(copyOutput.targeting.equals(java.util.Set.of(copyInput.getPanelPosition())), "Targeting");
+            var edge = copyInput.targetedBy.get(copyOutput.getPanelPosition());
+            h.assertTrue(edge != null && edge.amount == 7 && network.equals(copyInput.network), "TargetedBy");
+            var isolated = (FactoryPanelBlockEntity) level.getBlockEntity(duplicate(h, b).getPlot().getCenterBlock());
+            var panel = isolated.panels.get(PanelSlot.BOTTOM_RIGHT);
+            h.assertTrue(panel.targetedBy.isEmpty() && panel.targetedByLinks.isEmpty(), "External gauge link copied");
+        } finally {
+            cleanUp(h);
+        }
+        h.succeed();
     }
 
     @GameTest(batch = "hoseChain", templateNamespace = "minecraft", template = "bastion/mobs/empty")
