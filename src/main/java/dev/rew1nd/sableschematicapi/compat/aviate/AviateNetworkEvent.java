@@ -52,8 +52,9 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             if (hose.isWireHosted()) {
                 var hook = VirtualCableSpools.find(level, hose.virtualSpace(), pos);
                 if (hook != null) host = hosts.get(hook.hostBlock());
+            } else if (!hose.isEngineOwned() && !hose.isRadiatorHosted()) {
+                host = hosts.get(pos.relative(hose.getBlockState().getValue(HoseConnectorBlock.SUPPORT)));
             }
-            if (host == null) host = hosts.get(pos.relative(hose.getBlockState().getValue(HoseConnectorBlock.SUPPORT)));
             if (host == null || !host.sourceSubLevelUuid().equals(hose.virtualSpace())) continue;
             addModule(nodes, hose, host, 0, hose.exportVirtual(level.registryAccess()));
         }
@@ -104,9 +105,14 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
         var targets = new HashMap<Integer, AviateLinks.Target>();
         for (int i = 0; i < nodes.size(); i++) {
             var node = nodes.getCompound(i);
-            var host = BlueprintRefTags.read(node, "host").map(placed::get).orElse(null);
+            var ref = BlueprintRefTags.read(node, "host").orElse(null);
+            if (ref == null) continue;
+            var cell = new BlueprintBlockRef(ref.subLevelId(), ref.localPos().offset(BlockPos.of(node.getLong("offset"))));
+            var host = node.getBoolean("hose") && node.contains("State")
+                    ? AviateHoses.host(session, placed, node, cell, placed.get(ref)) : placed.get(ref);
             if (host == null) continue;
-            var pos = host.storagePos().offset(BlockPos.of(node.getLong("offset")));
+            var pos = session.mapBlock(cell);
+            if (pos == null) continue;
             targets.put(i, new AviateLinks.Target(pos, host.placedSubLevelUuid(), node));
             if (!node.contains("State")) continue;
             var entry = new CompoundTag();
