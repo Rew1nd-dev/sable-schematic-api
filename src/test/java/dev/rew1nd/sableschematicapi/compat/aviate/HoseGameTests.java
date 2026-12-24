@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi.compat.aviate;
 
 import com.cappe.aviate.CreateAirframes;
+import com.cappe.aviate.content.AircraftEngineBlockEntity;
 import com.cappe.aviate.content.AircraftEngineFamily;
 import com.cappe.aviate.content.HoseConnectorBlock;
 import com.cappe.aviate.content.HoseConnectorBlockEntity;
@@ -9,6 +10,7 @@ import com.simibubi.create.AllBlocks;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticCategory;
+import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintPlaceSession;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintExporter;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintPlacer;
@@ -28,6 +30,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.joml.Vector3d;
 
 import java.util.List;
 
@@ -128,6 +131,64 @@ public final class HoseGameTests {
                             && VirtualHoseConnectors.findLinked(inlet, inlet.link(0)) == outlet
                             && VirtualHoseConnectors.findLinked(outlet, outlet.link(1)) == inlet,
                             "Aviate did not restore an uncovered hose with reciprocal links");
+                }
+                h.succeed();
+            });
+        } catch (RuntimeException | AssertionError e) {
+            f.close();
+            throw e;
+        }
+    }
+
+    @GameTest(batch = "protectHose", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void protectHose(GameTestHelper h) {
+        try (var f = new BlueprintGameTestFixtures(h)) {
+            var level = h.getLevel();
+            var body = f.body(CreateAirframes.HOSE_HOOK.get());
+            var pos = body.getPlot().getCenterBlock();
+            var physical = level.getBlockEntity(pos);
+            var session = new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
+            var host = session.recordPlacedBlock(0, body.getUniqueId(), body, BlockPos.ZERO, pos, level.getBlockState(pos), -1);
+            h.assertTrue(physical instanceof HoseConnectorBlockEntity
+                    && !AviateHoses.prepareCell(session, host.ref(), pos, host)
+                    && level.getBlockEntity(pos) == physical, "Physical hose was not protected");
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch = "hoseReuse", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void hoseReuse(GameTestHelper h) {
+        var level = h.getLevel();
+        var f = new BlueprintGameTestFixtures(h);
+        try {
+            f.addPlayer();
+            var saved = SableBlueprint.load(aircraft(h, f));
+            BlockPos previous = null;
+            for (int i = 0; i < 2; i++) {
+                try (var retired = new BlueprintGameTestFixtures(h)) {
+                    var body = retired.place(saved);
+                    var pos = body.getPlot().getCenterBlock().east(2);
+                    h.assertTrue(previous == null || previous.equals(pos), "Test did not reuse a plot");
+                    previous = pos;
+                    var current = VirtualHoseConnectors.find(level, body.getUniqueId(), pos);
+                    h.assertTrue(current != null && VirtualHoseConnectors.findLocal(level.getBlockEntity(pos), pos)
+                            == current, "Wrong intermediate inlet");
+                }
+            }
+            var copy = f.place(saved);
+            f.fixBase(copy);
+            var pos = copy.getPlot().getCenterBlock().east(2);
+            var engine = (AircraftEngineBlockEntity) level.getBlockEntity(pos);
+            var port = VirtualHoseConnectors.find(level, copy.getUniqueId(), pos);
+            h.assertTrue(pos.equals(previous) && port != null && VirtualHoseConnectors.findLocal(engine, pos) == port,
+                    "Engine resolved the wrong plot occupant");
+            h.assertTrue(engine.fluidCapability().getFluidInTank(0).isEmpty()
+                    && port.fluidCapability().getFluidInTank(0).isEmpty(), "Test must start without buffered fuel");
+            h.runAfterDelay(40, () -> {
+                try (f) {
+                    var fuel = engine.fluidCapability().getFluidInTank(0);
+                    h.assertTrue(fuel.getFluid() == CreateAirframes.OCTANATED_LAVA.get() && fuel.getAmount() == 1000,
+                            "Hose failed to refuel copied engine: " + fuel);
                 }
                 h.succeed();
             });

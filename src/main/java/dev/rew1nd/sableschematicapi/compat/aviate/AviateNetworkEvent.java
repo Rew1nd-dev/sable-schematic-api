@@ -108,11 +108,12 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             var ref = BlueprintRefTags.read(node, "host").orElse(null);
             if (ref == null) continue;
             var cell = new BlueprintBlockRef(ref.subLevelId(), ref.localPos().offset(BlockPos.of(node.getLong("offset"))));
-            var host = node.getBoolean("hose") && node.contains("State")
+            boolean virtualHose = node.getBoolean("hose") && node.contains("State");
+            var host = virtualHose
                     ? AviateHoses.host(session, placed, node, cell, placed.get(ref)) : placed.get(ref);
             if (host == null) continue;
             var pos = session.mapBlock(cell);
-            if (pos == null) continue;
+            if (pos == null || virtualHose && !AviateHoses.prepareCell(session, cell, pos, host)) continue;
             targets.put(i, new AviateLinks.Target(pos, host.placedSubLevelUuid(), node));
             if (!node.contains("State")) continue;
             var entry = new CompoundTag();
