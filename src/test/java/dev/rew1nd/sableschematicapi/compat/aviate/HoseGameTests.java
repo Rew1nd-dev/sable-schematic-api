@@ -172,7 +172,7 @@ public final class HoseGameTests {
         var f = new BlueprintGameTestFixtures(h);
         try {
             f.addPlayer();
-            // The long frame keeps the supply in the chunk Aviate ticks. Compare a shorter frame below.
+            // The long frame puts the outlet east of center, opposite the hoseWest case.
             var saved = SableBlueprint.load(aircraft(h, f, 8));
             var previous = retire(h, saved);
             h.runAfterDelay(3, () -> {
@@ -227,6 +227,34 @@ public final class HoseGameTests {
         }
     }
 
+    @GameTest(batch = "aviateChunkBounds", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void aviateChunkBounds(GameTestHelper h) {
+        try (var f = new BlueprintGameTestFixtures(h)) {
+            var body = f.body(Blocks.STONE);
+            var level = h.getLevel();
+            var id = body.getUniqueId();
+            var center = body.getPlot().getCenterBlock();
+            var chunk = body.getPlot().getCenterChunk();
+            h.assertTrue(level.hasChunkAt(center), "Missing center chunk");
+            for (int x : new int[]{-1, 0, 7, 8, 15, 16}) {
+                for (int z : new int[]{-1, 0, 7, 8, 15, 16}) {
+                    var pos = new BlockPos(chunk.getMinBlockX() + x, center.getY(), chunk.getMinBlockZ() + z);
+                    boolean loaded = level.hasChunkAt(pos);
+                    h.assertTrue(SableCompat.hostChunkLoaded(level, id, pos) == loaded,
+                            "Wrong Aviate chunk at " + pos + ", expected loaded=" + loaded);
+                    h.assertTrue(level.hasChunkAt(pos) == loaded, "Lookup changed chunk availability");
+                }
+            }
+            var distant = center.offset(64, 0, 64);
+            h.assertTrue(!level.hasChunkAt(distant) && !SableCompat.hostChunkLoaded(level, id, distant)
+                    && !level.hasChunkAt(distant), "Lookup must not load a distant plot chunk");
+            h.assertTrue(SableCompat.hostChunkLoaded(level, null, center) == level.hasChunkAt(center)
+                    && !SableCompat.hostChunkLoaded(level, java.util.UUID.randomUUID(), center),
+                    "World or unknown-space lookup changed");
+        }
+        h.succeed();
+    }
+
     @GameTest(batch = "hoseWest", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void hoseWest(GameTestHelper h) {
         var f = new BlueprintGameTestFixtures(h);
@@ -250,8 +278,8 @@ public final class HoseGameTests {
                     boolean ticking = SableCompat.hostChunkLoaded(level, id, outlet);
                     SableSchematicApi.LOGGER.info("Aviate west outlet: hasChunkAt={}, hostChunkLoaded={}, fuel={} mB",
                             level.hasChunkAt(outlet), ticking, fuel);
-                    // Unlike the UUID lookup, the upstream tick gate depends on adjacent chunk availability.
-                    if (ticking) h.assertTrue(fuel > 0, "Ticking west outlet failed to supply fuel");
+                    h.assertTrue(level.hasChunkAt(outlet) && ticking, "West outlet incorrectly considered unloaded");
+                    h.assertTrue(fuel == 1000, "Expected full engine from west outlet, got " + fuel + " mB");
                 }
                 h.succeed();
             });
