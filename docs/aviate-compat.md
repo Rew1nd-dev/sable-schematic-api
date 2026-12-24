@@ -69,7 +69,18 @@
 3. 索引：仅在本次目标 plot 检查占位，排除实体、世界、活跃或身份不明的端口；用 abandon 逐个释放挡住查询的旧条目。最初同 tick 重放触发空 plot 边界，改为删除后间隔 3 tick，并用连续机架避免拆分。本例两次复用同格，空发动机和空端口起步，40 tick 补满 1000 mB。
 4. 线盘：仅增加验证。普通及模拟轴承在复用后持续转动，分层及跨体连接可按 UUID 定位，Create 轴输入输出均为 32 RPM。未调用会拆线和掉落物品的 remove。
 
-以下为已复现、未修复的上游行为。测试断言连接、UUID 解析及有效更新条件下的动力和供油，另外记录以下诊断值，不把这些异常当作正确行为固化：
+以下为引入兼容 Mixin 前的对照结果：
 
-- shaftReuse：同一存储位置仅北侧有轴，复用前 shaftSide 为 north，复用后 byPos 仍指向被删除的 UUID，atCell 含旧条目，shaftSide 变成 south。没有复现停转。需要另行决定是否针对 Aviate 索引做兼容。
+- shaftReuse：同一存储位置仅北侧有轴，复用前 shaftSide 为 north，复用后 byPos 仍指向被删除的 UUID，atCell 含旧条目，shaftSide 变成 south。没有复现停转。
 - hoseWest：出油端位于 plot 中心以西一格。两端链接正常，hasChunkAt=true，但 Aviate SableCompat.hostChunkLoaded=false，40 tick 后仍为 0 mB。该版本按相对中心的块偏移右移 4 位，忽略中心位于区块内部的 8 格偏移。长机架对照将出油端移到中心以东一格，供油正常。没有修改 Aviate 的区块检查。
+
+## Aviate 查询兼容 Mixin
+
+两阶段分别通过 compileGameTestJava、processResources 和差异检查后提交。独立配置 sable_schematic_api.aviate.mixins.json 通过 NeoForge requiredMods 仅在安装 create_aviate 时加载。两处注入都使用精确方法签名和 require=0，不做版本或字节码检查，也不改原有客户端 Mixin 的强制要求。
+
+1. 4930219：只修正 CableShaftKinetics.spoolSpace 的返回值。保留原有 null 和已加载机体结果；旧 UUID 已失效且当前 plot 所有者在该格有有效线盘时才切换 UUID。不清理 byPos、atCell 或存档。复用前后及运行中均断言轴向为 NORTH，输入输出均为 32 RPM。
+2. a14c9ee：仅将 SableCompat.hostChunkLoaded 中用于相减的中心方块换为中心区块的起点。作用于 Aviate 调用该方法的结构，不限蓝图副本。X/Z 边界对照实际区块加载状态，并验证未加载区块、未知 UUID 和世界分支。西侧出油端与复用后的发动机均在 40 tick 后达到 1000 mB。
+
+统一验证：临时 Gradle init 脚本隔离测试目录。排除 Aviate 运行时 jar 和直接引用它的测试类后，NeoForge 明确跳过配置，Create 链接 GameTest 1/1 通过。恢复全部依赖后，全新世界执行 test jar runGameTestServer，JUnit 46/46、GameTest 27/27 通过，发布 jar 含两个 Mixin 和独立配置，不含 GameTest 类。未验证客户端或完整飞行。
+
+升级 Aviate 时需重跑 shaftReuse、aviateChunkBounds 和 hoseWest。若上游保留同一注入点但已自行修正区块偏移，可能重复换算；应移除相应补丁后复测。
