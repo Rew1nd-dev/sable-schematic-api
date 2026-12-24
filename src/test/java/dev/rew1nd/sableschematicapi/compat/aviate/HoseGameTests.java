@@ -1,6 +1,7 @@
 package dev.rew1nd.sableschematicapi.compat.aviate;
 
 import com.cappe.aviate.CreateAirframes;
+import com.cappe.aviate.compat.SableCompat;
 import com.cappe.aviate.content.AircraftEngineBlockEntity;
 import com.cappe.aviate.content.AircraftEngineFamily;
 import com.cappe.aviate.content.HoseConnectorBlock;
@@ -51,13 +52,21 @@ public final class HoseGameTests {
         return port;
     }
 
-    // From west to east: tank, covered outlet, two empty cells, radial engine.
+    // From west to east: tank, covered outlet, two supports, radial engine.
     private static CompoundTag aircraft(GameTestHelper h, BlueprintGameTestFixtures fixtures) {
+        return aircraft(h, fixtures, 4);
+    }
+
+    private static CompoundTag aircraft(GameTestHelper h, BlueprintGameTestFixtures fixtures, int width) {
         var level = h.getLevel();
         var source = fixtures.body(CreateAirframes.AIRCRAFT_ENGINES.get(AircraftEngineFamily.RADIAL).get());
+        fixtures.fixBase(source);
         var home = source.getPlot().getCenterBlock();
         level.setBlockAndUpdate(home.west(4), AllBlocks.FLUID_TANK.getDefaultState());
         level.setBlockAndUpdate(home.west(3), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(home.west(2), Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(home.west(), Blocks.IRON_BLOCK.defaultBlockState());
+        for (int x = 0; x <= width; x++) level.setBlockAndUpdate(home.west(x).below(), Blocks.IRON_BLOCK.defaultBlockState());
         var tank = level.getCapability(Capabilities.FluidHandler.BLOCK, home.west(4), Direction.EAST);
         h.assertTrue(tank != null && tank.fill(new FluidStack(CreateAirframes.OCTANATED_LAVA.get(), 4000),
                 IFluidHandler.FluidAction.EXECUTE) == 4000, "Cannot fill source tank");
@@ -92,7 +101,7 @@ public final class HoseGameTests {
         try (var f = new BlueprintGameTestFixtures(h)) {
             var saved = aircraft(h, f);
             var covered = f.place(SableBlueprint.load(saved.copy()));
-            var port = VirtualHoseConnectors.find(h.getLevel(), covered.getUniqueId(), covered.getPlot().getCenterBlock().west());
+            var port = VirtualHoseConnectors.find(h.getLevel(), covered.getUniqueId(), covered.getPlot().getCenterBlock().west().above());
             h.assertTrue(port != null && port.hasLink(1), "Lost covered outlet");
 
             // Legacy records named the cover, which can survive even when the actual support is missing.
@@ -102,7 +111,7 @@ public final class HoseGameTests {
             var skipped = f.track(result.subLevelUuidMap().values().iterator().next());
             h.assertTrue(result.diagnostics().count(BlueprintDiagnosticCategory.EVENT_FAILED) == 1
                     && VirtualHoseConnectors.find(h.getLevel(), skipped.getUniqueId(),
-                    skipped.getPlot().getCenterBlock().west()) == null, "Restored unsupported port");
+                    skipped.getPlot().getCenterBlock().west().above()) == null, "Restored unsupported port");
         }
         h.succeed();
     }
@@ -122,11 +131,12 @@ public final class HoseGameTests {
             f.fixBase(copy);
             var center = copy.getPlot().getCenterBlock();
             h.assertTrue(result.diagnostics().count(BlueprintDiagnosticCategory.SKIPPED_BLOCK) == 1
-                    && level.isEmptyBlock(center.west()), "Expected missing cover, no forced replacement");
+                    && level.getBlockEntity(center.west().above()) instanceof HoseConnectorBlockEntity,
+                    "Expected a restored port at missing cover: " + result.diagnostics().diagnostics());
             h.runAfterDelay(35, () -> {
                 try (f) {
-                    var inlet = VirtualHoseConnectors.find(level, copy.getUniqueId(), center.east(2));
-                    h.assertTrue(level.getBlockEntity(center.west()) instanceof HoseConnectorBlockEntity outlet
+                    var inlet = VirtualHoseConnectors.find(level, copy.getUniqueId(), center.east(2).above());
+                    h.assertTrue(level.getBlockEntity(center.west().above()) instanceof HoseConnectorBlockEntity outlet
                             && inlet != null && inlet.hasLink(0) && outlet.hasLink(1)
                             && VirtualHoseConnectors.findLinked(inlet, inlet.link(0)) == outlet
                             && VirtualHoseConnectors.findLinked(outlet, outlet.link(1)) == inlet,
@@ -162,33 +172,86 @@ public final class HoseGameTests {
         var f = new BlueprintGameTestFixtures(h);
         try {
             f.addPlayer();
-            var saved = SableBlueprint.load(aircraft(h, f));
-            BlockPos previous = null;
-            for (int i = 0; i < 2; i++) {
-                try (var retired = new BlueprintGameTestFixtures(h)) {
-                    var body = retired.place(saved);
-                    var pos = body.getPlot().getCenterBlock().east(2);
-                    h.assertTrue(previous == null || previous.equals(pos), "Test did not reuse a plot");
-                    previous = pos;
-                    var current = VirtualHoseConnectors.find(level, body.getUniqueId(), pos);
-                    h.assertTrue(current != null && VirtualHoseConnectors.findLocal(level.getBlockEntity(pos), pos)
-                            == current, "Wrong intermediate inlet");
+            // The long frame keeps the supply in the chunk Aviate ticks. Compare a shorter frame below.
+            var saved = SableBlueprint.load(aircraft(h, f, 8));
+            var previous = retire(h, saved);
+            h.runAfterDelay(3, () -> {
+                try {
+                    var next = retire(h, saved);
+                    h.assertTrue(next.equals(previous), "Test did not reuse a plot " + previous + " -> " + next);
+                } catch (RuntimeException | AssertionError e) {
+                    f.close();
+                    throw e;
                 }
-            }
-            var copy = f.place(saved);
-            f.fixBase(copy);
-            var pos = copy.getPlot().getCenterBlock().east(2);
-            var engine = (AircraftEngineBlockEntity) level.getBlockEntity(pos);
-            var port = VirtualHoseConnectors.find(level, copy.getUniqueId(), pos);
-            h.assertTrue(pos.equals(previous) && port != null && VirtualHoseConnectors.findLocal(engine, pos) == port,
-                    "Engine resolved the wrong plot occupant");
-            h.assertTrue(engine.fluidCapability().getFluidInTank(0).isEmpty()
-                    && port.fluidCapability().getFluidInTank(0).isEmpty(), "Test must start without buffered fuel");
-            h.runAfterDelay(40, () -> {
+            });
+            h.runAfterDelay(6, () -> {
+                try {
+                    var copy = f.place(saved);
+                    f.fixBase(copy);
+                    var pos = copy.getPlot().getCenterBlock().east(4).above();
+                    var engine = (AircraftEngineBlockEntity) level.getBlockEntity(pos);
+                    var port = VirtualHoseConnectors.find(level, copy.getUniqueId(), pos);
+                    h.assertTrue(pos.equals(previous) && port != null && VirtualHoseConnectors.findLocal(engine, pos) == port,
+                            "Engine resolved the wrong plot occupant");
+                    h.assertTrue(engine.fluidCapability().getFluidInTank(0).isEmpty()
+                            && port.fluidCapability().getFluidInTank(0).isEmpty(), "Expected empty fuel buffers");
+                } catch (RuntimeException | AssertionError e) {
+                    f.close();
+                    throw e;
+                }
+            });
+            h.runAfterDelay(46, () -> {
                 try (f) {
+                    var engine = (AircraftEngineBlockEntity) level.getBlockEntity(previous);
                     var fuel = engine.fluidCapability().getFluidInTank(0);
+                    SableSchematicApi.LOGGER.info("Aviate reused inlet after 40 ticks: {} mB", fuel.getAmount());
                     h.assertTrue(fuel.getFluid() == CreateAirframes.OCTANATED_LAVA.get() && fuel.getAmount() == 1000,
                             "Hose failed to refuel copied engine: " + fuel);
+                }
+                h.succeed();
+            });
+        } catch (RuntimeException | AssertionError e) {
+            f.close();
+            throw e;
+        }
+    }
+
+    private static BlockPos retire(GameTestHelper h, SableBlueprint saved) {
+        try (var retired = new BlueprintGameTestFixtures(h)) {
+            var body = retired.place(saved);
+            var pos = body.getPlot().getCenterBlock().east(4).above();
+            var current = VirtualHoseConnectors.find(h.getLevel(), body.getUniqueId(), pos);
+            h.assertTrue(current != null && VirtualHoseConnectors.findLocal(h.getLevel().getBlockEntity(pos), pos)
+                    == current, "Wrong intermediate inlet");
+            return pos;
+        }
+    }
+
+    @GameTest(batch = "hoseWest", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void hoseWest(GameTestHelper h) {
+        var f = new BlueprintGameTestFixtures(h);
+        try {
+            f.addPlayer();
+            var level = h.getLevel();
+            var copy = f.place(SableBlueprint.load(aircraft(h, f)));
+            f.fixBase(copy);
+            var id = copy.getUniqueId();
+            var outlet = copy.getPlot().getCenterBlock().west().above();
+            var inlet = outlet.east(3);
+            h.runAfterDelay(40, () -> {
+                try (f) {
+                    var engine = (AircraftEngineBlockEntity) level.getBlockEntity(inlet);
+                    var port = VirtualHoseConnectors.findLocal(engine, inlet);
+                    var supply = VirtualHoseConnectors.find(level, id, outlet);
+                    h.assertTrue(supply != null && port != null && port.hasLink(0)
+                            && VirtualHoseConnectors.findLinked(port, port.link(0)) == supply,
+                            "Lost west outlet or stale local lookup");
+                    var fuel = engine.fluidCapability().getFluidInTank(0).getAmount();
+                    boolean ticking = SableCompat.hostChunkLoaded(level, id, outlet);
+                    SableSchematicApi.LOGGER.info("Aviate west outlet: hasChunkAt={}, hostChunkLoaded={}, fuel={} mB",
+                            level.hasChunkAt(outlet), ticking, fuel);
+                    // Unlike the UUID lookup, the upstream tick gate depends on adjacent chunk availability.
+                    if (ticking) h.assertTrue(fuel > 0, "Ticking west outlet failed to supply fuel");
                 }
                 h.succeed();
             });

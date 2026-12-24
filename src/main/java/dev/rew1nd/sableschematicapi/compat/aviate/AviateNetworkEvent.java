@@ -102,6 +102,7 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
         for (var block : session.placedBlocks().blocks()) placed.put(block.ref(), block);
         var modules = new ListTag();
         var connectors = new ListTag();
+        var uncovered = new HashMap<BlockPos, UUID>();
         var targets = new HashMap<Integer, AviateLinks.Target>();
         for (int i = 0; i < nodes.size(); i++) {
             var node = nodes.getCompound(i);
@@ -114,6 +115,9 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             if (host == null) continue;
             var pos = session.mapBlock(cell);
             if (pos == null || virtualHose && !AviateHoses.prepareCell(session, cell, pos, host)) continue;
+            if (virtualHose && !placed.containsKey(cell) && !node.getCompound("Data").getBoolean("OnWireHook")) {
+                uncovered.put(pos, host.placedSubLevelUuid());
+            }
             targets.put(i, new AviateLinks.Target(pos, host.placedSubLevelUuid(), node));
             if (!node.contains("State")) continue;
             var entry = new CompoundTag();
@@ -134,6 +138,13 @@ final class AviateNetworkEvent implements SableBlueprintEvent {
             VirtualHoseConnectors.pasteSchematic(session.level(), root);
         }
         AviateLinks.restore(session, targets, data);
+        // Aviate's deferred uncover check may skip cells on the negative side of the plot center.
+        uncovered.forEach((pos, space) -> {
+            var port = VirtualHoseConnectors.find(session.level(), space, pos);
+            if (port != null && session.level().isEmptyBlock(pos) && VirtualHoseConnectors.find(session.level(), pos) == port) {
+                VirtualHoseConnectors.restoreAt(session.level(), pos);
+            }
+        });
         var populated = new HashSet<Integer>();
         for (var ref : placed.keySet()) populated.add(ref.subLevelId());
         for (var target : targets.values()) {
