@@ -134,9 +134,10 @@ public final class SpoolReuseGameTests {
         var indexed = VirtualCableSpools.find(level, pos);
         h.assertTrue(spool != null && level.getBlockState(pos.north()).is(AllBlocks.SHAFT.get())
                 && level.isEmptyBlock(pos.south()), "Expected only a north shaft neighbor");
+        var side = CableShaftKinetics.shaftSide(level, pos, spool.getBlockState());
         SableSchematicApi.LOGGER.info("Aviate shaft {}: pos={}, owner={}, indexed={}, side={}", phase, pos,
-                body.getUniqueId(), indexed == null ? null : indexed.virtualSpace(),
-                CableShaftKinetics.shaftSide(level, pos, spool.getBlockState()));
+                body.getUniqueId(), indexed == null ? null : indexed.virtualSpace(), side);
+        h.assertTrue(side == Direction.NORTH, "Wrong shaft side " + phase + ": " + side);
     }
 
     private static void assertDrive(GameTestHelper h, ServerSubLevel a, ServerSubLevel b, boolean reused) {
@@ -150,8 +151,10 @@ public final class SpoolReuseGameTests {
                 && first.remote(first.links().getFirst()) == second, "Cross-plot wire lost, reused=" + reused);
         var drive = (KineticBlockEntity) level.getBlockEntity(pos);
         var output = (KineticBlockEntity) level.getBlockEntity(end);
+        var side = CableShaftKinetics.shaftSide(level, pos, first.getBlockState());
         SableSchematicApi.LOGGER.info("Aviate shaft reused={}: side={}, input={}, output={}", reused,
-                CableShaftKinetics.shaftSide(level, pos, first.getBlockState()), drive.getSpeed(), output.getSpeed());
+                side, drive.getSpeed(), output.getSpeed());
+        h.assertTrue(side == Direction.NORTH, "Running shaft changed side, reused=" + reused);
         h.assertTrue(Math.abs(Math.abs(drive.getSpeed()) - 32) < 0.1
                 && Math.abs(Math.abs(output.getSpeed()) - 32) < 0.1, "Expected driven shafts, reused=" + reused);
     }

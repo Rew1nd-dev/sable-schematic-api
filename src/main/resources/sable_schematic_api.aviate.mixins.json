@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.rew1nd.sableschematicapi.mixin.compat.aviate",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CableShaftKineticsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
