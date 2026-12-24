@@ -59,3 +59,17 @@
 - 阶段 2：取消临时开关，迁入 src/test/java。按文件名和 gametest 辅助包划分源码集，只有 GameTest 服务器组合加载 main 和 gameTest。无额外属性执行 test runGameTestServer，46/46 JUnit、17/17 GameTest 通过；JUnit 使用控制台日志，原有 logs 文件哈希未变。
 - 阶段 3：Create 仪表和显示链接迁至 CreateLinkGameTests。提取按用例管理的 BlueprintGameTestFixtures，共享子体创建、NBT 往返、UUID 映射、加载票、静态锁定和 FakePlayer 生命周期；保留 Aviate 专用装配与采样。17/17 GameTest 通过，包含普通及模拟轴承持续转动与原件隔离。
 - 阶段 4：同步中英文 README，移除过期命令。默认 build、prepareClientRun、prepareServerRun 成功，检查发布 jar 与 sources jar 均未包含测试、JUnit 日志配置或第三方 jar。实际启动验证使用 GameTest 服务器，未单独进入客户端或普通服务端。
+
+## 飞机复制与 plot 复用回归
+
+环境：Aviate 0.1.0-beta、Sable 2.0.6。前三阶段各自通过 compileGameTestJava 后提交，第四阶段统一运行 test runGameTestServer --offline --console=plain。最终用临时 Gradle init 脚本将 GameTest 目录指向全新世界，46/46 JUnit、26/26 GameTest 通过。未修改通用 Placer、蓝图版本或 Mixin；未做完整飞行、客户端或生存材料扣费测试。
+
+1. 质量：AFTER_PLACE 仅对实际加载了 AviateWeight 的机体执行 buildMassTracker，后续合并由原 FINALIZE 处理。混合结构检查发动机 2 倍、Create Copycat 0.3 倍的质量、质心与惯性张量，另有未加权兄弟机体对照。
+2. 软管：普通虚拟接头按 SUPPORT 保存，旧引用通过 host + offset 还原接头格再推导支撑。支撑缺失则跳过；只有有缺块诊断且覆盖格仍为空才允许原生还原。首轮发现等待 35 tick 后负偏移格未自动实体化，改为恢复双向链接后按 UUID 和索引复核并调用 Aviate restoreAt，35 tick 后验证连接仍双向可达。
+3. 索引：仅在本次目标 plot 检查占位，排除实体、世界、活跃或身份不明的端口；用 abandon 逐个释放挡住查询的旧条目。最初同 tick 重放触发空 plot 边界，改为删除后间隔 3 tick，并用连续机架避免拆分。本例两次复用同格，空发动机和空端口起步，40 tick 补满 1000 mB。
+4. 线盘：仅增加验证。普通及模拟轴承在复用后持续转动，分层及跨体连接可按 UUID 定位，Create 轴输入输出均为 32 RPM。未调用会拆线和掉落物品的 remove。
+
+以下为已复现、未修复的上游行为。测试断言连接、UUID 解析及有效更新条件下的动力和供油，另外记录以下诊断值，不把这些异常当作正确行为固化：
+
+- shaftReuse：同一存储位置仅北侧有轴，复用前 shaftSide 为 north，复用后 byPos 仍指向被删除的 UUID，atCell 含旧条目，shaftSide 变成 south。没有复现停转。需要另行决定是否针对 Aviate 索引做兼容。
+- hoseWest：出油端位于 plot 中心以西一格。两端链接正常，hasChunkAt=true，但 Aviate SableCompat.hostChunkLoaded=false，40 tick 后仍为 0 mB。该版本按相对中心的块偏移右移 4 位，忽略中心位于区块内部的 8 格偏移。长机架对照将出油端移到中心以东一格，供油正常。没有修改 Aviate 的区块检查。

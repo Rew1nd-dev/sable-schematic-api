@@ -314,7 +314,8 @@ public final class AviateGameTests {
 
     @GameTest(batch = "layeredSpools", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void layeredSpools(GameTestHelper h) {
-        try (var fixtures = new BlueprintGameTestFixtures(h)) {
+        var fixtures = new BlueprintGameTestFixtures(h);
+        try {
             var level = h.getLevel();
             var source = fixtures.body(CreateAirframes.CABLE_SPOOL.get());
             var remote = fixtures.body(CreateAirframes.CABLE_SPOOL.get());
@@ -335,25 +336,39 @@ public final class AviateGameTests {
             var upper = VirtualCableSpools.find(level, source.getUniqueId(), home, 2);
             h.assertTrue(upper.connect(cable(h, remote), CreateAirframes.MECHANICAL_WIRE.get().getDefaultInstance()),
                     "Could not wire upper spool");
-            var pair = fixtures.copyGroup(source, remote);
-            var copy = pair.getFirst();
-            var pos = copy.getPlot().getCenterBlock();
-            var lower = VirtualCableSpools.find(level, copy.getUniqueId(), pos, 1);
-            var higher = VirtualCableSpools.find(level, copy.getUniqueId(), pos, 2);
-            var end = cable(h, pair.getLast());
-            h.assertTrue(lower != null && lower.links().isEmpty() && higher != null && higher.links().size() == 1
-                    && end.links().size() == 1 && end.remote(end.links().getFirst()) == higher, "Wrong spool layer");
-            var skipped = fixtures.body(Blocks.STONE);
-            var session = new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
-            session.mapSubLevel(0, source.getUniqueId(), skipped, skipped.getPlot().getCenterBlock());
-            var saved = SableBlueprintExporter.exportSelected(level, Vec3.ZERO, List.of(source.getUniqueId()));
-            var event = new AviateNetworkEvent();
-            var data = saved.globalExtraData().getCompound(event.id().toString());
-            h.assertTrue(!data.isEmpty(), "No module data");
-            event.onPlaceAfterBlockEntities(session, data);
-            h.assertTrue(VirtualCableSpools.find(level, skipped.getUniqueId(), skipped.getPlot().getCenterBlock(), 2)
-                    == null, "Module created on skipped host");
+            SpoolReuseGameTests.reusePlots(h, fixtures, pair -> {
+                try (fixtures) {
+                    checkLayers(h, fixtures, source, pair);
+                }
+                h.succeed();
+            }, source, remote);
+        } catch (RuntimeException | AssertionError e) {
+            fixtures.close();
+            throw e;
         }
-        h.succeed();
+    }
+
+    private static void checkLayers(GameTestHelper h, BlueprintGameTestFixtures fixtures, ServerSubLevel source,
+                                    List<ServerSubLevel> pair) {
+        var level = h.getLevel();
+        var copy = pair.getFirst();
+        var pos = copy.getPlot().getCenterBlock();
+        var lower = VirtualCableSpools.find(level, copy.getUniqueId(), pos, 1);
+        var higher = VirtualCableSpools.find(level, copy.getUniqueId(), pos, 2);
+        SpoolReuseGameTests.checkIndex(h, lower);
+        SpoolReuseGameTests.checkIndex(h, higher);
+        var end = cable(h, pair.getLast());
+        h.assertTrue(lower != null && lower.links().isEmpty() && higher != null && higher.links().size() == 1
+                && end.links().size() == 1 && end.remote(end.links().getFirst()) == higher, "Wrong spool layer");
+        var skipped = fixtures.body(Blocks.STONE);
+        var session = new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
+        session.mapSubLevel(0, source.getUniqueId(), skipped, skipped.getPlot().getCenterBlock());
+        var saved = SableBlueprintExporter.exportSelected(level, Vec3.ZERO, List.of(source.getUniqueId()));
+        var event = new AviateNetworkEvent();
+        var data = saved.globalExtraData().getCompound(event.id().toString());
+        h.assertTrue(!data.isEmpty(), "No module data");
+        event.onPlaceAfterBlockEntities(session, data);
+        h.assertTrue(VirtualCableSpools.find(level, skipped.getUniqueId(), skipped.getPlot().getCenterBlock(), 2)
+                == null, "Module created on skipped host");
     }
 }

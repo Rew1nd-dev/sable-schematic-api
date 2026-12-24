@@ -36,20 +36,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.DoubleSupplier;
+import java.util.function.Consumer;
 
 @GameTestHolder(SableSchematicApi.MODID)
 @PrefixGameTestTemplate(false)
 public final class BearingMotionGameTests {
     @GameTest(batch = "mechanicalMotion", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void mechanicalMotion(GameTestHelper h) {
+        mechanical(h, false);
+    }
+
+    @GameTest(batch = "mechanicalReuse", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void mechanicalReuse(GameTestHelper h) {
+        mechanical(h, true);
+    }
+
+    private static void mechanical(GameTestHelper h, boolean reuse) {
         var rig = new Rig(h);
         rig.step(() -> {
             var source = rig.build(CreateAirframes.CABLE_BEARING.get());
             VirtualCableBearingRuntime.assembleNow(rig.bearing(source));
             rig.after(4, () -> {
                 var original = rig.rotor(source);
-                var copy = rig.copy(source).getFirst();
-                rig.after(4, () -> {
+                rig.copy(reuse, pair -> rig.after(4, () -> {
+                    var copy = pair.getFirst();
                     var rotor = rig.rotor(copy);
                     h.assertTrue(rotor != original && rotor.getContraption().getBlocks().values().stream()
                             .anyMatch(info -> info.state().is(Blocks.OAK_STAIRS)), "Missing copied rotor");
@@ -60,13 +70,22 @@ public final class BearingMotionGameTests {
                                 && rotor.position().distanceTo(Vec3.atLowerCornerOf(pivot)) < 1, "Rotor left copied pivot");
                         return rotor.getAngle(1);
                     });
-                });
+                }), source);
             });
         });
     }
 
     @GameTest(batch = "simulatedMotion", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void simulatedMotion(GameTestHelper h) {
+        simulated(h, false);
+    }
+
+    @GameTest(batch = "simulatedReuse", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void simulatedReuse(GameTestHelper h) {
+        simulated(h, true);
+    }
+
+    private static void simulated(GameTestHelper h, boolean reuse) {
         var rig = new Rig(h);
         rig.step(() -> {
             var source = rig.build(CreateAirframes.SIMULATED_CABLE_BEARING.get());
@@ -75,13 +94,14 @@ public final class BearingMotionGameTests {
             h.assertTrue(bearing.simulatedSubLevel() != null, "Could not assemble simulated rotor");
             var child = rig.fixtures.track(bearing.simulatedSubLevel());
             rig.after(4, () -> {
-                var pair = rig.copy(source, child);
-                var parent = pair.getFirst();
-                var rotor = pair.getLast();
-                h.assertTrue(rotor != child && h.getLevel().getBlockState(rotor.getPlot().getCenterBlock())
-                        .is(Blocks.OAK_STAIRS), "Missing copied child structure");
-                rig.after(4, () -> rig.checkMotion(parent, () -> rig.heading(source, child),
-                        () -> rig.heading(parent, rotor)));
+                rig.copy(reuse, pair -> {
+                    var parent = pair.getFirst();
+                    var rotor = pair.getLast();
+                    h.assertTrue(rotor != child && h.getLevel().getBlockState(rotor.getPlot().getCenterBlock())
+                            .is(Blocks.OAK_STAIRS), "Missing copied child structure");
+                    rig.after(4, () -> rig.checkMotion(parent, () -> rig.heading(source, child),
+                            () -> rig.heading(parent, rotor)));
+                }, source, child);
             });
         });
     }
@@ -156,17 +176,21 @@ public final class BearingMotionGameTests {
             return VirtualCableSpools.find(level, body.getUniqueId(), body.getPlot().getCenterBlock().above().east(2));
         }
 
-        List<ServerSubLevel> copy(ServerSubLevel... sources) {
+        void copy(boolean reuse, Consumer<List<ServerSubLevel>> check, ServerSubLevel... sources) {
             // Assemble first: splitting a plot can invalidate wires in the source fixture.
             var source = sources[0];
             h.assertTrue(motor(source).connect(bearing(source), CreateAirframes.MECHANICAL_WIRE.get().getDefaultInstance()),
                     "Failed to wire assembled bearing");
-            var placed = fixtures.copyGroup(sources);
-            fixtures.fixBase(placed.getFirst());
-            var end = bearing(placed.getFirst());
-            h.assertTrue(end != null && end.links().size() == 1 && end.remote(end.links().getFirst()) == motor(placed.getFirst()),
-                    "Copied mechanical wire did not reach its own motor");
-            return placed;
+            Consumer<List<ServerSubLevel>> verify = placed -> {
+                fixtures.fixBase(placed.getFirst());
+                var end = bearing(placed.getFirst());
+                if (reuse) SpoolReuseGameTests.checkIndex(h, end);
+                h.assertTrue(end != null && end.links().size() == 1 && end.remote(end.links().getFirst()) == motor(placed.getFirst()),
+                        "Copied mechanical wire did not reach its own motor");
+                check.accept(placed);
+            };
+            if (reuse) SpoolReuseGameTests.reusePlots(h, fixtures, verify, sources);
+            else verify.accept(fixtures.copyGroup(sources));
         }
 
         ControlledContraptionEntity rotor(ServerSubLevel body) {
