@@ -2,6 +2,7 @@ package dev.rew1nd.sableschematicapi.compat.aviate;
 
 import com.cappe.aviate.compat.rfe.AircraftGuns;
 import com.cappe.aviate.compat.rfe.GunMounts;
+import com.cappe.aviate.content.CopycatWeight;
 import com.cappe.aviate.content.paint.PaintData;
 import com.cappe.aviate.content.paint.Painting;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
@@ -10,6 +11,7 @@ import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintPlaceSession;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintSaveSession;
 import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintEvent;
 import dev.rew1nd.sableschematicapi.compat.BlueprintRefTags;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -19,6 +21,7 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 
 import java.util.HashMap;
+import java.util.HashSet;
 
 final class AviateAttachments implements SableBlueprintEvent {
     @Override
@@ -59,6 +62,23 @@ final class AviateAttachments implements SableBlueprintEvent {
         var mounts = entry.getList("Mounts", Tag.TAG_COMPOUND).copy();
         for (int i = 0; i < mounts.size(); i++) mounts.getCompound(i).remove("ammo");
         return mounts;
+    }
+
+    @Override
+    public void onPlaceAfterBlocks(BlueprintPlaceSession session, CompoundTag data) {
+        // Block placement counted the default mass before the BE supplied its Aviate multiplier.
+        var weighted = new HashSet<ServerSubLevel>();
+        for (var block : session.placedBlocks().blocks()) {
+            var be = block.blockEntity();
+            if (be != null && !be.isRemoved() && be.getPersistentData().contains(CopycatWeight.KEY, Tag.TAG_ANY_NUMERIC)) {
+                weighted.add(block.placedSubLevel());
+            }
+        }
+        for (var body : weighted) {
+            body.getPlot().updateBoundingBox();
+            body.buildMassTracker();
+            // Both placers merge contraption mass and notify physics during FINALIZE.
+        }
     }
 
     @Override

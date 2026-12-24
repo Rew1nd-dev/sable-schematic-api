@@ -4,6 +4,7 @@ import com.cappe.aviate.CreateAirframes;
 import com.cappe.aviate.content.AircraftEngineFamily;
 import com.cappe.aviate.content.CableAttachmentBlock;
 import com.cappe.aviate.content.CableEndpointBlockEntity;
+import com.cappe.aviate.content.CopycatWeight;
 import com.cappe.aviate.content.HoseConnectorBlockEntity;
 import com.cappe.aviate.content.SimulatedCableBearingRuntime;
 import com.cappe.aviate.content.VirtualCableSpools;
@@ -17,10 +18,12 @@ import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintSaveSession;
 import dev.rew1nd.sableschematicapi.api.blueprint.SubLevelSaveFrame;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintExporter;
 import dev.rew1nd.sableschematicapi.gametest.BlueprintGameTestFixtures;
+import dev.ryanhcode.sable.api.physics.mass.MassTracker;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.util.LevelAccelerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,6 +44,35 @@ import java.util.List;
 @GameTestHolder(SableSchematicApi.MODID)
 @PrefixGameTestTemplate(false)
 public final class AviateGameTests {
+    @GameTest(batch = "aviateMass", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+    public static void aviateMass(GameTestHelper h) {
+        try (var fixtures = new BlueprintGameTestFixtures(h)) {
+            var level = h.getLevel();
+            var source = fixtures.body(CreateAirframes.AIRCRAFT_ENGINES.get(AircraftEngineFamily.RADIAL).get());
+            var home = source.getPlot().getCenterBlock();
+            var panel = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:copycat_panel"));
+            level.setBlockAndUpdate(home.east(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(home.east(2), panel.defaultBlockState());
+            CopycatWeight.setTimes(level, level.getBlockEntity(home), 2);
+            CopycatWeight.setTimes(level, level.getBlockEntity(home.east(2)), 0.3);
+            var plain = fixtures.body(Blocks.STONE);
+            var pair = fixtures.copyGroup(source, plain);
+            var copy = pair.getFirst();
+            var pos = copy.getPlot().getCenterBlock().west();
+            h.assertTrue(CopycatWeight.of(level, pos) == 2 && CopycatWeight.of(level, pos.east(2)) == 0.3,
+                    "Lost engine or Copycat weight");
+            var expected = MassTracker.build(new LevelAccelerator(level), copy.getPlot().getBoundingBox());
+            var self = copy.getSelfMassTracker();
+            h.assertTrue(Math.abs(self.getMass() - expected.getMass()) < 1e-6
+                    && Math.abs(copy.getMassTracker().getMass() - expected.getMass()) < 1e-6
+                    && self.getCenterOfMass().distance(expected.getCenterOfMass()) < 1e-6
+                    && self.getInertiaTensor().equals(expected.getInertiaTensor(), 1e-6), "Stale weighted mass properties");
+            h.assertTrue(pair.getLast().getMassTracker().getMass() == plain.getMassTracker().getMass(),
+                    "Changed unweighted sibling mass");
+        }
+        h.succeed();
+    }
+
     @GameTest(batch = "aviateLoaded", templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void aviateLoaded(GameTestHelper helper) {
         helper.assertTrue(SubLevelContainer.getContainer(helper.getLevel()) != null, "Missing Sable container");
