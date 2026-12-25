@@ -286,7 +286,7 @@ public final class SableBlueprintIncrementalPlacer {
                 if (progress.isBlockSkipped(entry.id(), block.localPos())) {
                     continue;
                 }
-                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(level, blueprint, entry, block);
                 if (!payload.nbtDecision().loadsNbt()) {
                     continue;
                 }
@@ -330,7 +330,7 @@ public final class SableBlueprintIncrementalPlacer {
                         continue;
                     }
                     total = total.merge(BlueprintBlockCostRules.quotePlacement(
-                            BlueprintBuildPayloads.resolve(blueprint, entry, block), blockCtx));
+                            BlueprintBuildPayloads.resolve(level, blueprint, entry, block), blockCtx));
                 }
             }
         }
@@ -419,7 +419,7 @@ public final class SableBlueprintIncrementalPlacer {
                     continue;
                 }
 
-                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(level, blueprint, entry, block);
                 if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                     return new BlockPhaseOutcome(BlueprintBuildStepResult.failed("A blueprint block is denied by survival NBT policy."), affected);
                 }
@@ -499,7 +499,7 @@ public final class SableBlueprintIncrementalPlacer {
                         continue;
                     }
 
-                    final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                    final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(level, blueprint, entry, block);
                     if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                         throw new IllegalStateException("A blueprint block is denied by survival NBT policy.");
                     }

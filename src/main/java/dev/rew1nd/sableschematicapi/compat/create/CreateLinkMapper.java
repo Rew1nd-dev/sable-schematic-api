@@ -1,5 +1,10 @@
 package dev.rew1nd.sableschematicapi.compat.create;
 
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelConnection;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
+import com.simibubi.create.content.redstone.displayLink.ClickToLinkBlockItem.ClickToLinkData;
+import net.createmod.catnip.codecs.CatnipCodecUtils;
+import net.minecraft.world.level.Level;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockPlaceContext;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockSaveContext;
@@ -74,6 +79,70 @@ final class CreateLinkMapper implements SableBlueprintBlockMapper {
             position.put(key, NbtUtils.writeBlockPos(target));
             return true;
         });
+    }
+
+    /** Keep the mapper's local references, not the old absolute positions or the whole source tag. */
+    static void preserveForSurvival(CompoundTag source, CompoundTag safe) {
+        if (source.contains("TargetOffset") || safe.contains("TargetOffset") || source.contains(REF)) {
+            disconnectDisplay(safe);
+        }
+        safe.remove(REF);
+        if (copyReference(source, safe)) {
+            if (source.contains("TargetDimension")) safe.putString("TargetDimension", "");
+            if (source.getCompound("components").contains(CLICK, Tag.TAG_COMPOUND)) {
+                var components = safe.getCompound("components");
+                components.put(CLICK, CatnipCodecUtils.encode(ClickToLinkData.CODEC,
+                        new ClickToLinkData(BlockPos.ZERO, Level.OVERWORLD.location())).orElseThrow());
+                safe.put("components", components);
+            }
+        }
+        copyList(source, safe, "LinkedGauges", false);
+        for (String slot : PANELS) {
+            if (!safe.contains(slot, Tag.TAG_COMPOUND)) continue;
+            var from = source.getCompound(slot);
+            var to = safe.getCompound(slot);
+            copyList(from, to, "Targeting", false);
+            for (String key : INPUTS) copyList(from, to, key, true);
+            to.remove(REF);
+            to.remove("PairPos");
+            to.remove("PairSlot");
+            if (from.contains("PairPos") && from.contains("PairSlot", Tag.TAG_INT)
+                    && from.getInt("PairSlot") >= 0 && from.getInt("PairSlot") < PANELS.size() && copyReference(from, to)) {
+                to.put("PairPos", NbtUtils.writeBlockPos(BlockPos.ZERO));
+                to.putInt("PairSlot", from.getInt("PairSlot"));
+            }
+        }
+    }
+
+    private static boolean copyReference(CompoundTag source, CompoundTag safe) {
+        var ref = BlueprintRefTags.read(source, REF);
+        if (ref.isEmpty()) return false;
+        var tag = BlueprintRefTags.write(ref.get());
+        if (!tag.equals(source.get(REF))) return false;
+        safe.put(REF, tag);
+        return true;
+    }
+
+    private static void copyList(CompoundTag source, CompoundTag safe, String key, boolean nested) {
+        safe.remove(key);
+        if (!(source.get(key) instanceof net.minecraft.nbt.ListTag list) || list.isEmpty()) return;
+        var result = new net.minecraft.nbt.ListTag();
+        for (var item : list) {
+            if (!(item instanceof CompoundTag entry)) continue;
+            var position = nested ? entry.getCompound("position") : entry;
+            if (!position.contains(REF)) continue;
+            var encoded = nested ? normalize(FactoryPanelConnection.CODEC, entry) : normalize(FactoryPanelPosition.CODEC, entry);
+            if (encoded == null) continue;
+            var output = nested ? encoded.getCompound("position") : encoded;
+            if (!copyReference(position, output)) continue;
+            output.put("pos", NbtUtils.writeBlockPos(BlockPos.ZERO));
+            result.add(encoded);
+        }
+        if (!result.isEmpty()) safe.put(key, result);
+    }
+
+    private static <T> @Nullable CompoundTag normalize(com.mojang.serialization.Codec<T> codec, CompoundTag entry) {
+        return (CompoundTag) CatnipCodecUtils.decode(codec, entry).flatMap(value -> CatnipCodecUtils.encode(codec, value)).orElse(null);
     }
 
     private static @Nullable BlockPos resolve(CompoundTag tag, Function<BlueprintBlockRef, BlockPos> map) {

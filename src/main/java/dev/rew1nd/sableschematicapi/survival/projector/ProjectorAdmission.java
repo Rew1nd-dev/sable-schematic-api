@@ -100,7 +100,7 @@ public final class ProjectorAdmission implements AutoCloseable {
                 level, hit.getBlockPos(), hit.getDirection());
         final ProjectorScreen.Frame frame = screen.frame(level);
 
-        final SableBlueprint blueprint;
+        SableBlueprint blueprint;
         try {
             final FilmBlueprintFreezer.ResolvedFilmBlueprint resolved =
                     FilmBlueprintFreezer.resolve(level.getServer(), film);
@@ -111,6 +111,11 @@ public final class ProjectorAdmission implements AutoCloseable {
         }
         if (blueprint.subLevels().isEmpty()) {
             throw new ProjectorAdmissionException("sable_schematic_api.projector.status.no_bodies");
+        }
+        try {
+            blueprint = blueprint.forSurvivalProjection(level);
+        } catch (final RuntimeException exception) {
+            throw new ProjectorAdmissionException("sable_schematic_api.projector.status.invalid_blueprint", exception);
         }
 
         final Quaterniond orientation = orientation(frame);

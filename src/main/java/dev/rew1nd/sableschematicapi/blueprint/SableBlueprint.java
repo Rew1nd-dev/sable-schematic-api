@@ -1,6 +1,10 @@
 package dev.rew1nd.sableschematicapi.blueprint;
 
 import com.mojang.serialization.DataResult;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
+import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtPolicyTags;
+import dev.rew1nd.sableschematicapi.survival.BlueprintBuildPayloads;
+import net.minecraft.server.level.ServerLevel;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticCategory;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticReport;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticStage;
@@ -117,6 +121,46 @@ public class SableBlueprint {
 
     public int entityCount() {
         return this.subLevels.stream().mapToInt(subLevel -> subLevel.entities().size()).sum();
+    }
+
+    /** Recorded films contain the original manuscript, not the effective tags used for pricing. */
+    @org.jetbrains.annotations.ApiStatus.Internal
+    public SableBlueprint forSurvivalProjection(final ServerLevel level) {
+        List<SubLevelData> projected = null;
+        for (int i = 0; i < subLevels.size(); i++) {
+            final var body = subLevels.get(i);
+            if (body.blockEntities().isEmpty() && body.blockPalette().stream().noneMatch(
+                    state -> state.is(BlueprintNbtPolicyTags.BUILD_DENIED))) continue;
+            final List<CompoundTag> tags = new ObjectArrayList<>();
+            List<BlockData> blocks = null;
+            for (int j = 0; j < body.blocks().size(); j++) {
+                final var block = body.blocks().get(j);
+                if (!body.isPaletteAvailable(block.paletteId())) continue;
+                if (!block.hasBlockEntityData()) {
+                    if (body.blockPalette().get(block.paletteId()).is(BlueprintNbtPolicyTags.BUILD_DENIED)) {
+                        throw new IllegalArgumentException("Block denied by survival policy");
+                    }
+                    continue;
+                }
+                final var payload = BlueprintBuildPayloads.resolve(level, this, body, block);
+                if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
+                    throw new IllegalArgumentException("Block denied by survival policy");
+                }
+                final int index = payload.nbtDecision().loadsNbt() ? tags.size() : BlockData.NO_BLOCK_ENTITY_DATA;
+                if (index >= 0) tags.add(payload.effectiveBlockEntityTag());
+                if (index != block.blockEntityDataId()) {
+                    if (blocks == null) blocks = new ObjectArrayList<>(body.blocks());
+                    blocks.set(j, new BlockData(block.localPos(), block.paletteId(), index));
+                }
+            }
+            if (body.blockEntities().isEmpty()) continue;
+            if (projected == null) projected = new ObjectArrayList<>(subLevels);
+            projected.set(i, new SubLevelData(body.id(), body.sourceUuid(), body.relativePose(), body.localBounds(),
+                    body.anchorBounds(), body.blocksOrigin(), body.blockPalette(), body.rawBlockPalette(),
+                    body.unavailablePaletteIds(), blocks == null ? body.blocks() : blocks, tags,
+                    body.entities(), body.extraData(), body.name()));
+        }
+        return projected == null ? this : new SableBlueprint(origin, bounds, hasCanonicalBounds, projected, globalExtraData, preview);
     }
 
     public CompoundTag save() {

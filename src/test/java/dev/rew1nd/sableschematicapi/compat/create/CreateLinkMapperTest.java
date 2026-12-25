@@ -82,6 +82,23 @@ class CreateLinkMapperTest {
     }
 
     @Test
+    void survivalViewPreservesOnlyTheLocalTargetAndRestoresItAtPlacement() {
+        var source = new CompoundTag();
+        source.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));
+        source.putString("TargetDimension", DIM);
+        source.put("Items", new ListTag());
+        CreateLinkMapper.capture(source, SOURCE, CreateLinkMapperTest::lookup);
+        var original = source.copy();
+        var safe = new CompoundTag();
+        CreateLinkMapper.preserveForSurvival(source, safe);
+        assertFalse(safe.contains("Items"));
+        assertEquals(BlockPos.ZERO, NbtUtils.readBlockPos(safe, "TargetOffset").orElseThrow());
+        CreateLinkMapper.restore(safe, SOURCE, DIM, ref -> REF.equals(ref) ? TARGET.above() : null);
+        assertEquals(TARGET.above(), SOURCE.offset(NbtUtils.readBlockPos(safe, "TargetOffset").orElseThrow()));
+        assertEquals(original, source);
+    }
+
+    @Test
     void legacyOffsetsAreNotReinterpreted() {
         var tag = new CompoundTag();
         tag.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));

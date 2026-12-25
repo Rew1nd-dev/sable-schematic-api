@@ -120,7 +120,7 @@ public final class BlueprintMaterialQuoteCompiler {
 
             final SableBlueprint.BlockData block = subLevel.blocks().get(this.blockIndex++);
             final BlueprintBuildBlockPayload payload =
-                    BlueprintBuildPayloads.resolve(this.blueprint, subLevel, block);
+                    BlueprintBuildPayloads.resolve(this.blockContext.level(), this.blueprint, subLevel, block);
             if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                 this.reject("nbt_denied", "A blueprint block is denied by the survival NBT policy.");
                 return 1;
