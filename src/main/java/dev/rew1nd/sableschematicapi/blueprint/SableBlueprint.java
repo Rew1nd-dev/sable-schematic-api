@@ -126,10 +126,12 @@ public class SableBlueprint {
     /** Recorded films contain the original manuscript, not the effective tags used for pricing. */
     @org.jetbrains.annotations.ApiStatus.Internal
     public SableBlueprint forSurvivalProjection(final ServerLevel level) {
+        var pass = new BlueprintBuildPayloads.Pass(level, this, null);
         List<SubLevelData> projected = null;
         for (int i = 0; i < subLevels.size(); i++) {
             final var body = subLevels.get(i);
-            if (body.blockEntities().isEmpty() && body.blockPalette().stream().noneMatch(
+            boolean dynamic = body.entities().stream().anyMatch(e -> e.tag().contains("Contraption") || e.tag().contains("Passengers"));
+            if (!dynamic && body.blockEntities().isEmpty() && body.blockPalette().stream().noneMatch(
                     state -> state.is(BlueprintNbtPolicyTags.BUILD_DENIED))) continue;
             final List<CompoundTag> tags = new ObjectArrayList<>();
             List<BlockData> blocks = null;
@@ -142,7 +144,7 @@ public class SableBlueprint {
                     }
                     continue;
                 }
-                final var payload = BlueprintBuildPayloads.resolve(level, this, body, block);
+                final var payload = pass.resolve(body, block);
                 if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                     throw new IllegalArgumentException("Block denied by survival policy");
                 }
@@ -153,13 +155,16 @@ public class SableBlueprint {
                     blocks.set(j, new BlockData(block.localPos(), block.paletteId(), index));
                 }
             }
-            if (body.blockEntities().isEmpty()) continue;
+            if (!dynamic && body.blockEntities().isEmpty()) continue;
             if (projected == null) projected = new ObjectArrayList<>(subLevels);
             projected.set(i, new SubLevelData(body.id(), body.sourceUuid(), body.relativePose(), body.localBounds(),
                     body.anchorBounds(), body.blocksOrigin(), body.blockPalette(), body.rawBlockPalette(),
                     body.unavailablePaletteIds(), blocks == null ? body.blocks() : blocks, tags,
                     body.entities(), body.extraData(), body.name()));
+            // SubLevelData owns deep copies; the original manuscript and film must stay unchanged.
+            if (dynamic) for (var entity : projected.get(i).entities()) pass.projectEntity(entity.tag());
         }
+        pass.verify();
         return projected == null ? this : new SableBlueprint(origin, bounds, hasCanonicalBounds, projected, globalExtraData, preview);
     }
 

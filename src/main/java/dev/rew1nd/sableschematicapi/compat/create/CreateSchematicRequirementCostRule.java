@@ -39,7 +39,9 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
                                   final BlueprintBlockCostContext context) {
         final BlockEntity blockEntity = loadBlockEntity(payload, context);
         if (blockEntity == null) {
-            return CostQuote.empty(CostTiming.COMMIT);
+            // A failed read must not silently turn an unpriced machine into a free placement.
+            return payload.nbtDecision().loadsNbt() && payload.state().hasBlockEntity()
+                    ? CostQuote.denied(CostTiming.COMMIT) : CostQuote.empty(CostTiming.COMMIT);
         }
 
         final ItemRequirement base = ItemRequirement.of(payload.state(), null);
@@ -62,6 +64,7 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
 
         CostQuote total = CostQuote.empty(timing);
         for (final ItemRequirement.StackRequirement required : requirement.getRequiredItems()) {
+            if (!supported(required)) return CostQuote.denied(timing);
             total = total.merge(quote(required.stack, timing, id));
         }
         return total.compact();
@@ -72,9 +75,17 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
                                    final ResourceLocation id) {
         CostQuote total = CostQuote.empty(timing);
         for (final MutableRequirement required : requirements) {
+            if (!supported(required.source)) return CostQuote.denied(timing);
             total = total.merge(quote(required.stack, timing, id));
         }
         return total.compact();
+    }
+
+    // A material line cannot express tool damage or a third-party matching predicate.
+    private static boolean supported(ItemRequirement.StackRequirement required) {
+        return required.usage == ItemRequirement.ItemUseType.CONSUME && !required.stack.isEmpty()
+                && (required.getClass() == ItemRequirement.StackRequirement.class
+                || required.getClass() == ItemRequirement.StrictNbtStackRequirement.class);
     }
 
     private static CostQuote quote(final ItemStack required,

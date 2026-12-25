@@ -82,7 +82,7 @@ class CreateLinkMapperTest {
     }
 
     @Test
-    void survivalViewPreservesOnlyTheLocalTargetAndRestoresItAtPlacement() {
+    void survivalViewDropsMissingTargetsAndNeverRestoresSourceCoordinates() {
         var source = new CompoundTag();
         source.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));
         source.putString("TargetDimension", DIM);
@@ -90,11 +90,13 @@ class CreateLinkMapperTest {
         CreateLinkMapper.capture(source, SOURCE, CreateLinkMapperTest::lookup);
         var original = source.copy();
         var safe = new CompoundTag();
-        CreateLinkMapper.preserveForSurvival(source, safe);
+        safe.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));
+        new GaugeLinks(java.util.List.of(), null).project("create:display_link", source, safe, null, null);
         assertFalse(safe.contains("Items"));
-        assertEquals(BlockPos.ZERO, NbtUtils.readBlockPos(safe, "TargetOffset").orElseThrow());
+        assertFalse(safe.contains("TargetOffset"));
+        assertFalse(safe.contains(GaugeLinks.REF));
         CreateLinkMapper.restore(safe, SOURCE, DIM, ref -> REF.equals(ref) ? TARGET.above() : null);
-        assertEquals(TARGET.above(), SOURCE.offset(NbtUtils.readBlockPos(safe, "TargetOffset").orElseThrow()));
+        assertFalse(safe.contains("TargetOffset"));
         assertEquals(original, source);
     }
 

@@ -3,9 +3,8 @@ package dev.rew1nd.sableschematicapi.survival;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPayload;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecision;
-import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
-import dev.rew1nd.sableschematicapi.compat.create.CreateBlueprintCompat;
+import dev.rew1nd.sableschematicapi.compat.create.CreateSurvivalNbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,20 +22,38 @@ public final class BlueprintBuildPayloads {
     private BlueprintBuildPayloads() {
     }
 
-    /** Internal world-aware path. Keep the existing level-free method for API callers. */
+    /** Per-pass validation state. FULL bypasses the generic sanitizer, not Create's safe writer. */
     @ApiStatus.Internal
-    public static BlueprintBuildBlockPayload resolve(final ServerLevel level,
-                                                     final SableBlueprint blueprint,
-                                                     final SableBlueprint.SubLevelData subLevel,
-                                                     final SableBlueprint.BlockData block) {
-        final var payload = resolve(blueprint, subLevel, block);
-        if (payload.nbtDecision().mode() != BlueprintNbtLoadMode.SANITIZED
-                || !payload.nbtDecision().loadsNbt() || !ModList.get().isLoaded("create")) {
-            return payload;
+    public static final class Pass {
+        private final ServerLevel level;
+        private final SableBlueprint source;
+        private final BlueprintBuildProgress progress;
+        private final boolean create;
+        private CreateSurvivalNbt nbt;
+
+        public Pass(ServerLevel level, SableBlueprint source, @Nullable BlueprintBuildProgress progress) {
+            this.level = level;
+            this.source = source;
+            this.progress = progress;
+            create = ModList.get() != null && ModList.get().isLoaded("create");
         }
-        final var decision = CreateBlueprintCompat.safeNbt(level, payload);
-        return new BlueprintBuildBlockPayload(payload.ref(), subLevel, block, payload.state(),
-                payload.rawBlockEntityTag(), decision);
+
+        public BlueprintBuildBlockPayload resolve(SableBlueprint.SubLevelData body, SableBlueprint.BlockData block) {
+            var payload = BlueprintBuildPayloads.resolve(source, body, block);
+            if (!create || !payload.nbtDecision().loadsNbt()) return payload;
+            if (nbt == null) nbt = new CreateSurvivalNbt(source, progress);
+            var decision = nbt.project(level, payload);
+            return new BlueprintBuildBlockPayload(payload.ref(), body, block, payload.state(),
+                    payload.rawBlockEntityTag(), decision);
+        }
+
+        public void verify() {
+            if (nbt != null) nbt.verify();
+        }
+
+        public void projectEntity(CompoundTag copy) {
+            if (create) CreateSurvivalNbt.projectEntity(level, copy);
+        }
     }
 
     public static BlueprintBuildBlockPayload resolve(final SableBlueprint blueprint,

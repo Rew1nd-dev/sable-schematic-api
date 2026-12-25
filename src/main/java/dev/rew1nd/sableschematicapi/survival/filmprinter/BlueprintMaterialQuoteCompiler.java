@@ -42,6 +42,7 @@ public final class BlueprintMaterialQuoteCompiler {
     private final BlueprintPostProcessAdmissionContext admissionContext;
     private final BlueprintPostProcessCostContext operationCostContext;
     private final QuoteAccumulator accumulator = new QuoteAccumulator();
+    private BlueprintBuildPayloads.Pass nbt;
     private final Set<String> operationKeys = new HashSet<>();
     private final List<BlueprintPostProcessOperation> operations = new ArrayList<>();
 
@@ -109,6 +110,7 @@ public final class BlueprintMaterialQuoteCompiler {
     }
 
     private int stepBlock() {
+        if (this.nbt == null) this.nbt = new BlueprintBuildPayloads.Pass(this.blockContext.level(), this.blueprint, null);
         final List<SableBlueprint.SubLevelData> subLevels = this.blueprint.subLevels();
         while (this.subLevelIndex < subLevels.size()) {
             final SableBlueprint.SubLevelData subLevel = subLevels.get(this.subLevelIndex);
@@ -120,7 +122,7 @@ public final class BlueprintMaterialQuoteCompiler {
 
             final SableBlueprint.BlockData block = subLevel.blocks().get(this.blockIndex++);
             final BlueprintBuildBlockPayload payload =
-                    BlueprintBuildPayloads.resolve(this.blockContext.level(), this.blueprint, subLevel, block);
+                    this.nbt.resolve(subLevel, block);
             if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                 this.reject("nbt_denied", "A blueprint block is denied by the survival NBT policy.");
                 return 1;
@@ -135,6 +137,7 @@ public final class BlueprintMaterialQuoteCompiler {
             this.workUnits = Math.addExact(this.workUnits, 1L);
             return 1;
         }
+        this.nbt.verify();
         this.phase = Phase.PREPARE_OPERATIONS;
         return 0;
     }
