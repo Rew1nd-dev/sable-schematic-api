@@ -104,7 +104,7 @@ public final class ProjectorAdmission implements AutoCloseable {
         try {
             final FilmBlueprintFreezer.ResolvedFilmBlueprint resolved =
                     FilmBlueprintFreezer.resolve(level.getServer(), film);
-            blueprint = BlueprintPayloads.readCompressed(resolved.compressedBlueprint());
+            blueprint = BlueprintPayloads.readCompressed(resolved.compressedBlueprint()).forSurvivalFilm();
         } catch (final IOException | RuntimeException exception) {
             throw new ProjectorAdmissionException(
                     "sable_schematic_api.projector.status.invalid_blueprint", exception);

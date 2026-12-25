@@ -10,6 +10,7 @@ import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPa
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostLine;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostTiming;
+import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecision;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -149,6 +151,17 @@ public final class BlueprintBlockCostRules {
                 new BlueprintNbtLoadDecision(BlueprintNbtLoadMode.NONE, null)
         );
         return quotePlacement(payload, context);
+    }
+
+    /** Called only for Nether portal interiors, before quoting and when reading a recorded film. */
+    @ApiStatus.Internal
+    public static boolean omitPortal(final SableBlueprint blueprint, final SableBlueprint.SubLevelData body,
+                                     final SableBlueprint.BlockData block) {
+        final var payload = BlueprintBuildPayloads.resolve(blueprint, body, block);
+        if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
+            throw new IllegalArgumentException("Nether portals are denied by the survival build policy.");
+        }
+        return selectRule(payload) == null;
     }
 
     private static RuleEntry selectRule(final BlueprintBuildBlockPayload payload) {

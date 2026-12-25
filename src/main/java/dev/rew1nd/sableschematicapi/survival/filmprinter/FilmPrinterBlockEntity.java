@@ -454,7 +454,7 @@ public final class FilmPrinterBlockEntity extends BlockEntity {
                 final CompoundTag root = BlueprintWorldStore.readRoot(
                         BlueprintWorldStore.uploadPath(level.getServer(), alias.ownerId(), alias.blueprintName()));
                 final SableBlueprint blueprint = SableBlueprint.loadWithDiagnostics(root).blueprint();
-                this.quoteCompiler = new BlueprintMaterialQuoteCompiler(level, this.worldPosition, blueprint);
+                this.quoteCompiler = new BlueprintMaterialQuoteCompiler(level, this.worldPosition, blueprint.forSurvivalFilm());
             } catch (final IOException | RuntimeException exception) {
                 this.finishRejectedQuote("source_invalid", exception.getMessage());
                 return;
