@@ -56,7 +56,13 @@ public final class BlueprintMaterialQuoteCompiler {
     public BlueprintMaterialQuoteCompiler(final ServerLevel level,
                                           final BlockPos machinePos,
                                           final SableBlueprint blueprint) {
-        this.blueprint = blueprint;
+        SableBlueprint film = blueprint;
+        try {
+            film = blueprint.forSurvivalFilm();
+        } catch (final IllegalArgumentException invalid) {
+            this.reject("cost_denied", "Cannot safely omit or price a survival film block.");
+        }
+        this.blueprint = film;
         final Vec3 origin = Vec3.atCenterOf(machinePos);
         this.blockContext = new BlueprintBlockCostContext(level, origin);
         final BlueprintPlaceSession session = new BlueprintPlaceSession(
@@ -64,8 +70,8 @@ public final class BlueprintMaterialQuoteCompiler {
                 new Vector3d(origin.x, origin.y, origin.z),
                 blueprint.globalExtraData()
         );
-        this.admissionContext = new BlueprintPostProcessAdmissionContext(session, blueprint, level);
-        this.operationCostContext = new BlueprintPostProcessCostContext(session, blueprint, level);
+        this.admissionContext = new BlueprintPostProcessAdmissionContext(session, film, level);
+        this.operationCostContext = new BlueprintPostProcessCostContext(session, film, level);
     }
 
     public StepResult step(final int maxWorkUnits) {
@@ -125,12 +131,13 @@ public final class BlueprintMaterialQuoteCompiler {
                 this.reject("nbt_denied", "A blueprint block is denied by the survival NBT policy.");
                 return 1;
             }
-            if (!this.addQuote(BlueprintBlockCostRules.quotePlacement(payload, this.blockContext))) {
-                return 1;
-            }
-            if (payload.nbtDecision().loadsNbt()
-                    && !this.addQuote(BlueprintBlockCostRules.quoteNbtLoad(payload, this.blockContext))) {
-                return 1;
+            final var linked = BlueprintBlockCostRules.linkedFilmCost(payload);
+            if (linked != null) {
+                if (!this.addQuote(linked)) return 1;
+            } else {
+                if (!this.addQuote(BlueprintBlockCostRules.quotePlacement(payload, this.blockContext))) return 1;
+                if (payload.nbtDecision().loadsNbt()
+                        && !this.addQuote(BlueprintBlockCostRules.quoteNbtLoad(payload, this.blockContext))) return 1;
             }
             this.workUnits = Math.addExact(this.workUnits, 1L);
             return 1;

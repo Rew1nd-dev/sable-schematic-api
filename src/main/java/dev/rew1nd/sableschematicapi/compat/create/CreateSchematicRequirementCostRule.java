@@ -7,7 +7,7 @@ import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.simibubi.create.content.schematics.requirement.ItemRequirement;
 import dev.rew1nd.sableschematicapi.SableSchematicApi;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBlockCostContext;
-import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBlockCostRule;
+import dev.rew1nd.sableschematicapi.survival.BlueprintBlockCostRules;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPayload;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostLine;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule {
+final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRules.FilmFallback {
     private static final ResourceLocation PLACEMENT_ID = SableSchematicApi.id("create_schematic_requirement");
     private static final ResourceLocation NBT_LOAD_ID = SableSchematicApi.id("create_schematic_nbt_requirement");
     private static final ResourceLocation POWERED_SHAFT = ResourceLocation.fromNamespaceAndPath("create", "powered_shaft");
@@ -34,6 +34,20 @@ final class CreateSchematicRequirementCostRule implements BlueprintBlockCostRule
     @Override
     public ResourceLocation id() {
         return PLACEMENT_ID;
+    }
+
+    @Override
+    public boolean hasRequirement(final BlueprintBuildBlockPayload payload) {
+        final var state = payload.state();
+        if (state.hasBlockEntity() && payload.nbtDecision().loadsNbt()) {
+            var type = ResourceLocation.tryParse(payload.effectiveBlockEntityTag().getString("id"));
+            if (type != null && BuiltInRegistries.BLOCK_ENTITY_TYPE.getOptional(type)
+                    .map(t -> SchematicRequirementRegistries.BLOCK_ENTITIES.get(t) != null).orElse(false)) return true;
+        }
+        return state.getBlock() instanceof SpecialBlockItemRequirement
+                || SchematicRequirementRegistries.BLOCKS.get(state.getBlock()) != null
+                || POWERED_SHAFT.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()))
+                || !ItemRequirement.of(state, null).isInvalid();
     }
 
     @Override

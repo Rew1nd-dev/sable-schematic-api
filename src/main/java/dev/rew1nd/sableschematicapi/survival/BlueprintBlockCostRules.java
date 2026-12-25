@@ -10,7 +10,6 @@ import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPa
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostLine;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.CostTiming;
-import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecision;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadMode;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -23,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -153,15 +153,24 @@ public final class BlueprintBlockCostRules {
         return quotePlacement(payload, context);
     }
 
-    /** Called only for Nether portal interiors, before quoting and when reading a recorded film. */
+    /** Optional fallback hook: distinguish an explicit requirement from a missing block item. */
     @ApiStatus.Internal
-    public static boolean omitPortal(final SableBlueprint blueprint, final SableBlueprint.SubLevelData body,
-                                     final SableBlueprint.BlockData block) {
-        final var payload = BlueprintBuildPayloads.resolve(blueprint, body, block);
-        if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
-            throw new IllegalArgumentException("Nether portals are denied by the survival build policy.");
-        }
-        return selectRule(payload) == null;
+    public interface FilmFallback extends BlueprintBlockCostRule {
+        boolean hasRequirement(BlueprintBuildBlockPayload payload);
+    }
+
+    static boolean hasMaterialRule(final BlueprintBuildBlockPayload payload) {
+        return selectRule(payload) != null || (fallback != DEFAULT_RULE
+                && (!(fallback instanceof FilmFallback film) || film.hasRequirement(payload)));
+    }
+
+    /** Only the film compiler has validated the entire assembly; never exempt raw or nested blocks. */
+    @ApiStatus.Internal
+    public static @Nullable CostQuote linkedFilmCost(final BlueprintBuildBlockPayload payload) {
+        if (payload.state().getBlock().asItem() != Items.AIR) return null;
+        final var kind = FilmMechanicalParts.kind(payload.state());
+        if (kind == null || !kind.auxiliary || hasMaterialRule(payload)) return null;
+        return FilmMechanicalParts.cost(kind, payload);
     }
 
     private static RuleEntry selectRule(final BlueprintBuildBlockPayload payload) {

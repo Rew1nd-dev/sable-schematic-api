@@ -4,7 +4,7 @@ import com.mojang.serialization.DataResult;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticCategory;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticReport;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticStage;
-import dev.rew1nd.sableschematicapi.survival.BlueprintBlockCostRules;
+import dev.rew1nd.sableschematicapi.survival.SurvivalFilmBlocks;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.Pose3d;
@@ -109,33 +109,11 @@ public class SableBlueprint {
         return this.subLevels.isEmpty();
     }
 
-    /** Internal film view: omit transient Nether portal interiors, never the frame or a denied block. */
+    /** Apply the same block selection before quoting and projecting, without rewriting the source. */
     @ApiStatus.Internal
     public SableBlueprint forSurvivalFilm() {
-        List<SubLevelData> filtered = null;
-        for (int i = 0; i < subLevels.size(); i++) {
-            final SubLevelData body = subLevels.get(i);
-            if (body.blockPalette().stream().noneMatch(state -> state.is(Blocks.NETHER_PORTAL))) continue;
-            List<BlockData> retained = null;
-            boolean hasStructure = false;
-            for (int j = 0; j < body.blocks().size(); j++) {
-                final BlockData block = body.blocks().get(j);
-                final BlockState state = body.blockPalette().get(block.paletteId());
-                if (state.is(Blocks.NETHER_PORTAL) && BlueprintBlockCostRules.omitPortal(this, body, block)) {
-                    if (retained == null) retained = new ObjectArrayList<>(body.blocks().subList(0, j));
-                    continue;
-                }
-                if (retained != null) retained.add(block);
-                hasStructure |= body.isPaletteAvailable(block.paletteId()) && !state.isAir();
-            }
-            if (retained == null) continue;
-            if (!hasStructure) throw new IllegalArgumentException("Omitting portal interiors would leave an empty sub-level.");
-            if (filtered == null) filtered = new ObjectArrayList<>(subLevels);
-            filtered.set(i, new SubLevelData(body.id(), body.sourceUuid(), body.relativePose(), body.localBounds(),
-                    body.anchorBounds(), body.blocksOrigin(), body.blockPalette(), body.rawBlockPalette(),
-                    body.unavailablePaletteIds(), retained, body.blockEntities(), body.entities(), body.extraData(), body.name()));
-        }
-        return filtered == null ? this : new SableBlueprint(origin, bounds, hasCanonicalBounds, filtered, globalExtraData, preview);
+        final var filtered = SurvivalFilmBlocks.filter(this);
+        return filtered == subLevels ? this : new SableBlueprint(origin, bounds, hasCanonicalBounds, filtered, globalExtraData, preview);
     }
 
     public int blockCount() {

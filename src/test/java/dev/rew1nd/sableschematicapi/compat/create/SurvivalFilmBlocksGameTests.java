@@ -32,12 +32,13 @@ public final class SurvivalFilmBlocksGameTests {
         var shaft = AllBlocks.POWERED_SHAFT.get().newBlockEntity(BlockPos.ZERO.east(2), powered);
         var data = shaft.saveWithFullMetadata(helper.getLevel().registryAccess());
         var body = new SableBlueprint.SubLevelData(7, UUID.randomUUID(), new Pose3d(),
-                new BoundingBox3i(0, 0, 0, 7, 0, 0), BlockPos.ZERO,
+                new BoundingBox3i(0, 0, 0, 8, 0, 0), BlockPos.ZERO,
                 List.of(Blocks.OBSIDIAN.defaultBlockState(), Blocks.NETHER_PORTAL.defaultBlockState(),
                         powered, Blocks.WATER.defaultBlockState(),
                         Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 3), Blocks.LAVA.defaultBlockState(),
                         Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 8),
-                        Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true)),
+                        Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true),
+                        Blocks.FIRE.defaultBlockState()),
                 List.of(new SableBlueprint.BlockData(BlockPos.ZERO, 0, -1),
                         new SableBlueprint.BlockData(BlockPos.ZERO.east(), 1, -1),
                         new SableBlueprint.BlockData(BlockPos.ZERO.east(2), 2, 0),
@@ -45,14 +46,16 @@ public final class SurvivalFilmBlocksGameTests {
                         new SableBlueprint.BlockData(BlockPos.ZERO.east(4), 4, -1),
                         new SableBlueprint.BlockData(BlockPos.ZERO.east(5), 5, -1),
                         new SableBlueprint.BlockData(BlockPos.ZERO.east(6), 6, -1),
-                        new SableBlueprint.BlockData(BlockPos.ZERO.east(7), 7, -1)),
+                        new SableBlueprint.BlockData(BlockPos.ZERO.east(7), 7, -1),
+                        new SableBlueprint.BlockData(BlockPos.ZERO.east(8), 8, -1)),
                 List.of(data), List.of(), new CompoundTag(), null);
-        var source = new SableBlueprint(new Vector3d(), new BoundingBox3d(0, 0, 0, 8, 1, 1), List.of(body), new CompoundTag());
+        var source = new SableBlueprint(new Vector3d(), new BoundingBox3d(0, 0, 0, 9, 1, 1), List.of(body), new CompoundTag());
         var film = source.forSurvivalFilm();
-        helper.assertTrue(source.blockCount() == 8 && film.blockCount() == 7, "Unexpected source or film size");
-        helper.assertTrue(film.subLevels().getFirst().blocks().equals(body.blocks().stream().filter(b -> b.paletteId() != 1).toList()),
+        helper.assertTrue(source.blockCount() == 9 && film.blockCount() == 7, "Unexpected source or film size");
+        helper.assertTrue(film.subLevels().getFirst().blocks().equals(body.blocks().stream()
+                        .filter(b -> b.paletteId() != 1 && b.paletteId() != 8).toList()),
                 "Changed other states or positions");
-        var compiler = new BlueprintMaterialQuoteCompiler(helper.getLevel(), BlockPos.ZERO, film);
+        var compiler = new BlueprintMaterialQuoteCompiler(helper.getLevel(), BlockPos.ZERO, source);
         compiler.step(32);
         var quote = compiler.result();
         helper.assertTrue(quote.admitted() && quote.lines().size() == 4
