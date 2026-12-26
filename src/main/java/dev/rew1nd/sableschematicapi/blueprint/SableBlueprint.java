@@ -4,6 +4,7 @@ import com.mojang.serialization.DataResult;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticCategory;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticReport;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintDiagnosticStage;
+import dev.rew1nd.sableschematicapi.survival.SurvivalFilmBlocks;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.Pose3d;
@@ -17,6 +18,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -105,6 +107,13 @@ public class SableBlueprint {
 
     public boolean isEmpty() {
         return this.subLevels.isEmpty();
+    }
+
+    /** Apply the same block selection before quoting and projecting, without rewriting the source. */
+    @ApiStatus.Internal
+    public SableBlueprint forSurvivalFilm() {
+        final var filtered = SurvivalFilmBlocks.filter(this);
+        return filtered == subLevels ? this : new SableBlueprint(origin, bounds, hasCanonicalBounds, filtered, globalExtraData, preview);
     }
 
     public int blockCount() {

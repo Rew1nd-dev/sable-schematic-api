@@ -21,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -149,6 +151,26 @@ public final class BlueprintBlockCostRules {
                 new BlueprintNbtLoadDecision(BlueprintNbtLoadMode.NONE, null)
         );
         return quotePlacement(payload, context);
+    }
+
+    /** Optional fallback hook: distinguish an explicit requirement from a missing block item. */
+    @ApiStatus.Internal
+    public interface FilmFallback extends BlueprintBlockCostRule {
+        boolean hasRequirement(BlueprintBuildBlockPayload payload);
+    }
+
+    static boolean hasMaterialRule(final BlueprintBuildBlockPayload payload) {
+        return selectRule(payload) != null || (fallback != DEFAULT_RULE
+                && (!(fallback instanceof FilmFallback film) || film.hasRequirement(payload)));
+    }
+
+    /** Only the film compiler has validated the entire assembly; never exempt raw or nested blocks. */
+    @ApiStatus.Internal
+    public static @Nullable CostQuote linkedFilmCost(final BlueprintBuildBlockPayload payload) {
+        if (payload.state().getBlock().asItem() != Items.AIR) return null;
+        final var kind = FilmMechanicalParts.kind(payload.state());
+        if (kind == null || !kind.auxiliary || hasMaterialRule(payload)) return null;
+        return FilmMechanicalParts.cost(kind, payload);
     }
 
     private static RuleEntry selectRule(final BlueprintBuildBlockPayload payload) {
