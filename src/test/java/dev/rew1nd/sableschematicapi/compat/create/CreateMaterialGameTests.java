@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -92,17 +93,23 @@ public final class CreateMaterialGameTests {
         var blade = CreateAirframes.WOODEN_PROPELLER_BLADE.get().getDefaultInstance();
         helper.assertTrue(mount.installBlade(blade.copy()), "Failed to install blade");
         var data = mount.saveWithFullMetadata(helper.getLevel().registryAccess());
-        // Ordinary survival placement sanitizes Items. The contraption restores its full Data.
+        // Ordinary survival placement sanitizes Items. Nested costs must follow the safe writer too.
         var ordinary = new BlueprintMaterialQuoteCompiler(helper.getLevel(), BlockPos.ZERO, blueprint(state, data, List.of()));
         ordinary.step(100);
         helper.assertTrue(ordinary.result().admitted() && ordinary.result().requiredCount(blade) == 0
                 && ordinary.result().requiredCount(new ItemStack(state.getBlock())) == 1, "Charged sanitized Items: " + ordinary.result());
-        var compiler = new BlueprintMaterialQuoteCompiler(helper.getLevel(), BlockPos.ZERO,
-                blueprint(Blocks.STONE.defaultBlockState(), null, List.of(contraption(state, data))));
+        var source = blueprint(Blocks.STONE.defaultBlockState(), null, List.of(contraption(state, data)));
+        var compiler = new BlueprintMaterialQuoteCompiler(helper.getLevel(), BlockPos.ZERO, source);
         compiler.step(100);
         var result = compiler.result();
-        helper.assertTrue(result.admitted() && result.requiredCount(blade) == 1
-                && result.requiredCount(new ItemStack(state.getBlock())) == 1, "Expected one mount and blade: " + result);
+        var projected = source.forSurvivalProjection(helper.getLevel()).subLevels().getFirst().entities().getFirst()
+                .tag().getCompound("Contraption").getCompound("Blocks").getList("BlockList", Tag.TAG_COMPOUND).getCompound(1);
+        var restored = (PropellerMountBlockEntity) ((EntityBlock) state.getBlock()).newBlockEntity(BlockPos.ZERO, state);
+        if (projected.contains("Data")) restored.loadWithComponents(projected.getCompound("Data"), helper.getLevel().registryAccess());
+        var expected = ItemRequirement.of(state, restored).getRequiredItems().stream()
+                .filter(line -> line.stack.is(blade.getItem())).mapToInt(line -> line.stack.getCount()).sum();
+        helper.assertTrue(result.admitted() && result.requiredCount(blade) == expected
+                && result.requiredCount(new ItemStack(state.getBlock())) == 1, "Mount cost differs from projected data: " + result);
         helper.succeed();
     }
 

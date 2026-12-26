@@ -82,6 +82,25 @@ class CreateLinkMapperTest {
     }
 
     @Test
+    void survivalViewDropsMissingTargetsAndNeverRestoresSourceCoordinates() {
+        var source = new CompoundTag();
+        source.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));
+        source.putString("TargetDimension", DIM);
+        source.put("Items", new ListTag());
+        CreateLinkMapper.capture(source, SOURCE, CreateLinkMapperTest::lookup);
+        var original = source.copy();
+        var safe = new CompoundTag();
+        safe.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));
+        new GaugeLinks(java.util.List.of(), null).project("create:display_link", source, safe, null, null);
+        assertFalse(safe.contains("Items"));
+        assertFalse(safe.contains("TargetOffset"));
+        assertFalse(safe.contains(GaugeLinks.REF));
+        CreateLinkMapper.restore(safe, SOURCE, DIM, ref -> REF.equals(ref) ? TARGET.above() : null);
+        assertFalse(safe.contains("TargetOffset"));
+        assertEquals(original, source);
+    }
+
+    @Test
     void legacyOffsetsAreNotReinterpreted() {
         var tag = new CompoundTag();
         tag.put("TargetOffset", NbtUtils.writeBlockPos(TARGET.subtract(SOURCE)));

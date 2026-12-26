@@ -12,10 +12,9 @@ import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.BlueprintPo
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.operation.BlueprintIncrementalPostProcessCostStrategy;
 import dev.rew1nd.sableschematicapi.survival.BlueprintBlockCostRules;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -63,10 +62,7 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
         final ListTag paletteList = blocksTag.getList("Palette", Tag.TAG_COMPOUND);
         final BlockState[] palette = new BlockState[paletteList.size()];
         for (int i = 0; i < paletteList.size(); i++) {
-            palette[i] = NbtUtils.readBlockState(
-                    context.level().holderLookup(Registries.BLOCK),
-                    paletteList.getCompound(i)
-            );
+            palette[i] = CreateSurvivalNbt.readState(context.level(), paletteList.getCompound(i));
         }
 
         final BlueprintBlockCostContext blockCtx =
@@ -79,6 +75,7 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
                         )
                 );
         final ListTag blockList = blocksTag.getList("BlockList", Tag.TAG_COMPOUND);
+        if (palette.length == 0 || blockList.isEmpty()) throw MapperLinks.invalid();
         return new ContraptionCursor(palette, blockList, blockCtx);
     }
 
@@ -86,6 +83,7 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
         private final BlockState[] palette;
         private final ListTag blocks;
         private final BlueprintBlockCostContext context;
+        private final LongOpenHashSet positions = new LongOpenHashSet();
         private int index;
 
         private ContraptionCursor(final BlockState[] palette,
@@ -105,10 +103,7 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
             int work = 0;
             while (work < maxWorkUnits && this.index < this.blocks.size()) {
                 final CompoundTag entry = this.blocks.getCompound(this.index++);
-                final int stateId = entry.getInt("State");
-                if (stateId < 0 || stateId >= this.palette.length) {
-                    throw new IllegalStateException("Contraption block references invalid palette state " + stateId);
-                }
+                final int stateId = CreateSurvivalNbt.stateIndex(entry, this.palette.length, this.positions);
                 total = total.merge(quoteBlock(this.palette[stateId], entry).withTiming(CostTiming.COMMIT));
                 work++;
                 if (total.severity() == CostSeverity.DENY) {
@@ -120,14 +115,13 @@ public final class ContraptionPlaceCost implements BlueprintIncrementalPostProce
         }
 
         private CostQuote quoteBlock(final BlockState state, final CompoundTag entry) {
-            if (!state.hasBlockEntity() || !entry.contains("Data", Tag.TAG_COMPOUND)) {
+            final CompoundTag data = CreateSurvivalNbt.dynamicTag(context.level(), state, entry);
+            if (data == null) {
                 return BlueprintBlockCostRules.quotePlacementForState(state, this.context);
             }
-            // The entity restores the saved Data, not the client-only UpdateTag.
-            final CompoundTag data = entry.getCompound("Data");
             final var payload = new BlueprintBuildBlockPayload(
                     new BlueprintBlockRef(-1, BlockPos.of(entry.getLong("Pos"))), null, null, state, data,
-                    new BlueprintNbtLoadDecision(BlueprintNbtLoadMode.FULL, data));
+                    new BlueprintNbtLoadDecision(BlueprintNbtLoadMode.SANITIZED, data));
             final CostQuote base = BlueprintBlockCostRules.quotePlacement(payload, this.context);
             return base.severity() == CostSeverity.DENY ? base
                     : base.merge(BlueprintBlockCostRules.quoteNbtLoad(payload, this.context));

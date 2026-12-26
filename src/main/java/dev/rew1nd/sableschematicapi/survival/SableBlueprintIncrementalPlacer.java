@@ -280,20 +280,22 @@ public final class SableBlueprintIncrementalPlacer {
                                               final Vec3 origin) {
         CostQuote total = CostQuote.empty(CostTiming.COMMIT);
         final BlueprintBlockCostContext context = new BlueprintBlockCostContext(level, origin);
+        final var pass = new BlueprintBuildPayloads.Pass(level, blueprint, progress);
 
         for (final SableBlueprint.SubLevelData entry : blueprint.subLevels()) {
             for (final SableBlueprint.BlockData block : entry.blocks()) {
                 if (progress.isBlockSkipped(entry.id(), block.localPos())) {
                     continue;
                 }
-                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                final BlueprintBuildBlockPayload payload = pass.resolve(entry, block);
+                if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) return CostQuote.denied(CostTiming.COMMIT);
                 if (!payload.nbtDecision().loadsNbt()) {
                     continue;
                 }
                 total = total.merge(BlueprintBlockCostRules.quoteNbtLoad(payload, context));
             }
         }
-
+        pass.verify();
         return total.compact();
     }
 
@@ -313,6 +315,7 @@ public final class SableBlueprintIncrementalPlacer {
 
         CostQuote total = CostQuote.empty(CostTiming.INFORMATIONAL);
         final BlueprintBlockCostContext blockCtx = new BlueprintBlockCostContext(level, Vec3.ZERO);
+        final var estimate = new BlueprintBuildPayloads.Pass(level, blueprint, progress);
 
         // Block costs from the current cursor onward
         if (progress.phase() == BlueprintBuildPhase.DECODE
@@ -330,7 +333,7 @@ public final class SableBlueprintIncrementalPlacer {
                         continue;
                     }
                     total = total.merge(BlueprintBlockCostRules.quotePlacement(
-                            BlueprintBuildPayloads.resolve(blueprint, entry, block), blockCtx));
+                            estimate.resolve(entry, block), blockCtx));
                 }
             }
         }
@@ -392,6 +395,7 @@ public final class SableBlueprintIncrementalPlacer {
         final ServerSubLevelContainer container = requireContainer(level);
         final List<SableBlueprint.SubLevelData> subLevels = blueprint.subLevels();
         int affected = 0;
+        final var pass = new BlueprintBuildPayloads.Pass(level, blueprint, progress);
 
         SableAssemblyPlatform.INSTANCE.setIgnoreOnPlace(level, true);
         try {
@@ -419,7 +423,7 @@ public final class SableBlueprintIncrementalPlacer {
                     continue;
                 }
 
-                final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                final BlueprintBuildBlockPayload payload = pass.resolve(entry, block);
                 if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                     return new BlockPhaseOutcome(BlueprintBuildStepResult.failed("A blueprint block is denied by survival NBT policy."), affected);
                 }
@@ -471,6 +475,7 @@ public final class SableBlueprintIncrementalPlacer {
         final BlueprintPlaceSession session = new BlueprintPlaceSession(level, placementPlan.origin(), blueprint.globalExtraData());
         final SubLevelPhysicsSystem physicsSystem = container.physicsSystem();
         final List<PlacedBlock> placedBlocks = new ObjectArrayList<>();
+        final var pass = new BlueprintBuildPayloads.Pass(level, blueprint, progress);
 
         for (final Map.Entry<UUID, UUID> entry : progress.allocatedUuidMap().entrySet()) {
             session.mapAllocatedUuid(entry.getKey(), entry.getValue());
@@ -499,7 +504,7 @@ public final class SableBlueprintIncrementalPlacer {
                         continue;
                     }
 
-                    final BlueprintBuildBlockPayload payload = BlueprintBuildPayloads.resolve(blueprint, entry, block);
+                    final BlueprintBuildBlockPayload payload = pass.resolve(entry, block);
                     if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY) {
                         throw new IllegalStateException("A blueprint block is denied by survival NBT policy.");
                     }
@@ -528,6 +533,7 @@ public final class SableBlueprintIncrementalPlacer {
             SableAssemblyPlatform.INSTANCE.setIgnoreOnPlace(level, false);
         }
 
+        pass.verify();
         session.setPhase(BlueprintPlacePhase.LOAD_BLOCK_ENTITIES);
         for (final PlacedBlock placedBlock : placedBlocks) {
             if (!placedBlock.block().hasBlockEntityData() || !placedBlock.payload().nbtDecision().loadsNbt()) {
@@ -555,7 +561,7 @@ public final class SableBlueprintIncrementalPlacer {
         }
 
         session.setPhase(BlueprintPlacePhase.PLACE_ENTITIES);
-        placeEntities(session, blueprint, progress);
+        placeEntities(session, blueprint, pass);
 
         session.setPhase(BlueprintPlacePhase.WORLD_UPDATES);
         notifyPlacedBlocks(level, placedBlocks);
@@ -789,7 +795,7 @@ public final class SableBlueprintIncrementalPlacer {
 
     private static void placeEntities(final BlueprintPlaceSession session,
                                       final SableBlueprint blueprint,
-                                      final BlueprintBuildProgress progress) {
+                                      final BlueprintBuildPayloads.Pass pass) {
         for (final SableBlueprint.SubLevelData entry : blueprint.subLevels()) {
             final ServerSubLevel subLevel = session.placedSubLevel(entry.id());
             if (subLevel == null) {
@@ -797,7 +803,7 @@ public final class SableBlueprintIncrementalPlacer {
             }
 
             for (final SableBlueprint.EntityData data : entry.entities()) {
-                placeEntity(session, entry, subLevel, data);
+                placeEntity(session, entry, subLevel, data, pass);
             }
         }
     }
@@ -805,8 +811,10 @@ public final class SableBlueprintIncrementalPlacer {
     private static void placeEntity(final BlueprintPlaceSession session,
                                     final SableBlueprint.SubLevelData entry,
                                     final ServerSubLevel subLevel,
-                                    final SableBlueprint.EntityData data) {
+                                    final SableBlueprint.EntityData data,
+                                    final BlueprintBuildPayloads.Pass pass) {
         CompoundTag tag = data.tag().copy();
+        pass.projectEntity(tag);
         final Vector3d storagePos = placedEntityPosition(session, entry, data.localPos());
 
         writeEntityPos(tag, storagePos);

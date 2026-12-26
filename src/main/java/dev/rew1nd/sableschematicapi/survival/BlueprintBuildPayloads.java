@@ -4,8 +4,12 @@ import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintBuildBlockPayload;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtLoadDecision;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
+import dev.rew1nd.sableschematicapi.compat.create.CreateSurvivalNbt;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -16,6 +20,40 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BlueprintBuildPayloads {
     private BlueprintBuildPayloads() {
+    }
+
+    /** Per-pass validation state. FULL bypasses the generic sanitizer, not Create's safe writer. */
+    @ApiStatus.Internal
+    public static final class Pass {
+        private final ServerLevel level;
+        private final SableBlueprint source;
+        private final BlueprintBuildProgress progress;
+        private final boolean create;
+        private CreateSurvivalNbt nbt;
+
+        public Pass(ServerLevel level, SableBlueprint source, @Nullable BlueprintBuildProgress progress) {
+            this.level = level;
+            this.source = source;
+            this.progress = progress;
+            create = ModList.get() != null && ModList.get().isLoaded("create");
+        }
+
+        public BlueprintBuildBlockPayload resolve(SableBlueprint.SubLevelData body, SableBlueprint.BlockData block) {
+            var payload = BlueprintBuildPayloads.resolve(source, body, block);
+            if (!create || !payload.nbtDecision().loadsNbt()) return payload;
+            if (nbt == null) nbt = new CreateSurvivalNbt(source, progress);
+            var decision = nbt.project(level, payload);
+            return new BlueprintBuildBlockPayload(payload.ref(), body, block, payload.state(),
+                    payload.rawBlockEntityTag(), decision);
+        }
+
+        public void verify() {
+            if (nbt != null) nbt.verify();
+        }
+
+        public void projectEntity(CompoundTag copy) {
+            if (create) CreateSurvivalNbt.projectEntity(level, copy);
+        }
     }
 
     public static BlueprintBuildBlockPayload resolve(final SableBlueprint blueprint,
